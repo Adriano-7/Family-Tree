@@ -1,11 +1,12 @@
 import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { type Ref, useEffect, useMemo, useRef, useState } from 'react'
+import { type Ref, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import type { Person } from '../data/types'
+import { pictureOf, subscribe } from '../lib/imageQueue'
 import { asset, callName, labelName, lifeYears } from '../ui/format'
 import type { Vec3 } from './layout'
-import { haloTexture, initialsTexture, LABEL_ASPECT, labelTexture } from './textures'
+import { haloTexture, initialsTexture, LABEL_ASPECT, labelTexture, photoTexture } from './textures'
 
 /** `lit`: part of the line in focus. `dim`: outside it. `normal`: nobody is in focus. */
 export type NodeEmphasis = 'normal' | 'lit' | 'dim'
@@ -166,27 +167,10 @@ function LabelPlane({
   )
 }
 
-/** The person's photo as a texture, once it has loaded; null until then, or when there is none. */
+/** The person's photo as a texture, once it has loaded (see `usePhotoOrder`); null until then, or when there is none. */
 function usePhotoTexture(thumb: string | null): THREE.Texture | null {
-  const [loaded, setLoaded] = useState<{ thumb: string; texture: THREE.Texture } | null>(null)
-  useEffect(() => {
-    if (!thumb) return
-    let current = true
-    let texture: THREE.Texture | undefined
-    const loader = new THREE.TextureLoader()
-    loader.setCrossOrigin('anonymous')
-    loader.load(asset(thumb), (t) => {
-      if (!current) return t.dispose()
-      t.colorSpace = THREE.SRGBColorSpace
-      texture = t
-      setLoaded({ thumb, texture: t })
-    })
-    return () => {
-      current = false
-      texture?.dispose()
-      setLoaded(null)
-    }
-  }, [thumb])
-  // A texture for an earlier photo (since changed or taken away) is not shown.
-  return loaded && loaded.thumb === thumb ? loaded.texture : null
+  const url = thumb ? asset(thumb) : null
+  const listen = useCallback((onLoad: () => void) => (url ? subscribe(url, onLoad) : () => {}), [url])
+  const picture = useSyncExternalStore(listen, () => (url ? pictureOf(url) : undefined))
+  return picture ? photoTexture(picture) : null
 }

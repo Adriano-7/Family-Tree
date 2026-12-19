@@ -1,5 +1,6 @@
-/** Pictures painted on canvases for the stars: their glow, the initials of people without a photo, and names. */
+/** Pictures for the stars: faces, and, painted on canvases, their glow, the initials of people without a photo, and names. */
 import * as THREE from 'three'
+import type { Picture } from '../lib/imageQueue'
 import { initialsOf } from '../ui/format'
 
 const DISPLAY_FONT = '"Hanken Grotesk"'
@@ -38,6 +39,28 @@ export function haloTexture() {
   ctx.fillStyle = gradient
   ctx.fillRect(0, 0, 128, 128)
   return (halo = toTexture(c))
+}
+
+const photos = new WeakMap<Picture, THREE.Texture>()
+/**
+ * A face, as a texture made once and kept for the visit (as the picture is): a star hidden by a
+ * filter and shown again has its face at once.
+ */
+export function photoTexture(picture: Picture) {
+  let texture = photos.get(picture)
+  if (!texture) {
+    texture = new THREE.Texture(picture)
+    texture.colorSpace = THREE.SRGBColorSpace
+    if (typeof ImageBitmap !== 'undefined' && picture instanceof ImageBitmap) {
+      // WebGL does not turn bitmaps upside down on the way in, as it does images: the picture is flipped here instead.
+      texture.flipY = false
+      texture.repeat.set(1, -1)
+      texture.offset.set(0, 1)
+    }
+    texture.needsUpdate = true
+    photos.set(picture, texture)
+  }
+  return texture
 }
 
 /** Stands in for the portrait of someone without a photo: their initials on a disc in their generation's colour. */

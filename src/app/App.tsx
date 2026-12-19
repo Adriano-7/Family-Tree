@@ -12,6 +12,7 @@ import { strings } from '../ui/strings'
 import { Dock } from './Dock'
 import { useLabels } from './labels'
 import { Masthead } from './Masthead'
+import { usePhotoOrder } from './photoOrder'
 import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
 
@@ -25,6 +26,7 @@ export default function App() {
   const { graph } = tree
   const selected = selectedId ? graph.byId.get(selectedId) : undefined
   const view = useTreeView(graph, tree.people !== null, selected?.id ?? null)
+  usePhotoOrder(graph, view.layout.positions, view.startIds, selected?.id ?? null)
   const [labels, setLabels] = useLabels()
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null)
   const wide = useMediaQuery(WIDE_SCREEN)
