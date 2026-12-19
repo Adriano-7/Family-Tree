@@ -21,3 +21,26 @@ A family tree the whole family can browse and edit in the browser. Each person i
 npm install
 npm run dev
 ```
+
+## Work on it
+
+```
+npm run check   # types, lint (oxlint), formatting (Prettier) and tests
+npm run format  # format everything
+npm run build
+```
+
+Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (see `.env.example`) the site runs in trial
+mode: it starts from the files in `content/`, and changes stay in the browser.
+
+The code, in layers (each only uses the ones above it):
+
+- `src/lib`: small helpers with no knowledge of families (text folding, slugs).
+- `src/data`: the family itself: records, the graph of links, edits, storage.
+- `src/scene` and `src/ui`: the sky of stars (three.js) and everything around it (React).
+  `scene/layout` places people on the chart, in steps described in its `index.ts`.
+- `src/app`: puts it together: loading and saving, what is on show, the address bar.
+
+The tree layout is guarded by a golden-master test (`tests/layout.golden.test.ts`): any change
+to where people stand or how lines run shows up as a diff. After an intended change, check the
+site, then accept it with `npx vitest run -u`.
