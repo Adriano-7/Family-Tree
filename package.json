@@ -9,6 +9,8 @@
     "prebuild": "npm run content",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "dev:backup": "vite --config vite.backup.config.ts",
+    "preview:backup": "vite build --config vite.backup.config.ts && vite preview --config vite.backup.config.ts",
     "pretest": "npm run content",
     "test": "vitest run",
     "import": "npm run content && node scripts/import-to-supabase.mjs",

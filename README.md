@@ -33,6 +33,10 @@ npm run build
 Without `VITE_SUPABASE_URL` and `VITE_SUPABASE_KEY` (see `.env.example`) the site runs in trial
 mode: it starts from the files in `content/`, and changes stay in the browser.
 
+To try things on the real family without touching the shared database, `npm run dev:backup` and
+`npm run preview:backup` run the site in trial mode on the newest backup: `backups/people-<date>.json`
+(from `npm run backup`) and the photos in `backups/photos-<date>/`, one folder a person.
+
 The code, in layers (each only uses the ones above it):
 
 - `src/lib`: small helpers with no knowledge of families (text folding, slugs).

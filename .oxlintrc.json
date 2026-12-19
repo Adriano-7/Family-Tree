@@ -42,11 +42,11 @@
   },
   "overrides": [
     {
-      "files": ["scripts/**", "vite.config.ts", "tests/**"],
+      "files": ["scripts/**", "vite.config.ts", "vite.backup.config.ts", "tests/**"],
       "env": { "node": true },
       // The scripts work through files one at a time on purpose: photos are big, and errors come out in order.
       "rules": { "no-console": "off", "no-await-in-loop": "off" }
     }
   ],
-  "ignorePatterns": ["dist", "src/generated", "public/photos", "tests/__snapshots__"]
+  "ignorePatterns": ["dist", "dist-backup", "src/generated", "public/photos", "tests/__snapshots__"]
 }
