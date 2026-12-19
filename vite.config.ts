@@ -48,6 +48,34 @@ function contentPlugin(): Plugin {
 }
 
 /**
+ * Asks for this font from the start, alongside the scripts. Otherwise it is only asked for once
+ * the page shows text, and the stars wait for it: their names are painted in it. The font keeps
+ * the name the build gives it (with its hash), so it can be kept for good.
+ */
+function preloadFontPlugin(file: string): Plugin {
+  let base = '/'
+  return {
+    name: 'preload-font',
+    configResolved(config) {
+      base = config.base
+    },
+    transformIndexHtml(_html, { bundle }) {
+      let href = base + file
+      if (bundle) {
+        const built = Object.values(bundle).find(
+          (out) => out.type === 'asset' && out.originalFileNames.some((name) => path.resolve(name) === path.resolve(file)),
+        )
+        if (!built) throw new Error(`${file} is not in the build: is it still used in the stylesheet?`)
+        href = base + built.fileName
+      }
+      return [
+        { tag: 'link', attrs: { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: true }, injectTo: 'head' },
+      ]
+    },
+  }
+}
+
+/**
  * Adds Google Analytics to the published page when VITE_GA_ID (a "G-..." measurement ID) is
  * set. Only in builds, so working on the site locally is never counted as a visit.
  */
@@ -87,6 +115,6 @@ export default defineConfig({
   // Served from the root of the domain: links to a side of the family (/machado) are real
   // paths, so the page's files must be found from any of them.
   base: '/',
-  plugins: [react(), contentPlugin(), analyticsPlugin()],
+  plugins: [react(), contentPlugin(), preloadFontPlugin('src/fonts/hanken-grotesk-latin.woff2'), analyticsPlugin()],
   test: { include: ['tests/**/*.test.ts'] },
 })
