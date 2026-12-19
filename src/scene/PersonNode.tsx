@@ -1,5 +1,5 @@
 import { Billboard } from '@react-three/drei'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { type Ref, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import * as THREE from 'three'
 import type { Person } from '../data/types'
@@ -36,6 +36,8 @@ const GROW_FROM = 26
 const GROW_MAX = 2.7
 /** A click that dragged further than this (in pixels) was a pan, not a choice. */
 const CLICK_SLOP = 6
+/** Closer than this to where it is going, a fading or growing star has arrived: no more frames are drawn for it. */
+const SETTLED = 0.002
 const scratch = new THREE.Vector3()
 
 /** One person: a disc with their photo or initials, a glow in their generation's colour, and their name. */
@@ -68,15 +70,30 @@ export function PersonNode({ person, position, tint, emphasis, active, labels, o
   useEffect(() => () => firstTexture.dispose(), [firstTexture])
   useEffect(() => () => yearsTexture?.dispose(), [yearsTexture])
 
+  // The sky is drawn only when something moves: a change here starts the easing below, which asks
+  // for frames until it is done.
+  const invalidate = useThree((s) => s.invalidate)
+  useEffect(
+    () => invalidate(),
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs again whenever what the easing aims for changes
+    [invalidate, emphasis, active, labels, tint],
+  )
+
   useFrame(({ camera }, delta) => {
     if (!group.current || !nameGroup.current || !disc.current || !ring.current || !glow.current) return
     if (!fullName.current || !firstName.current) return
     // Eases every change over a few frames, at the same pace whatever the frame rate.
     const k = 1 - Math.exp(-delta * 9)
-    const approach = (from: number, to: number) => from + (to - from) * k
+    let moving = false
+    const approach = (from: number, to: number) => {
+      const next = from + (to - from) * k
+      if (Math.abs(to - next) > SETTLED) moving = true
+      return next
+    }
     const dim = emphasis === 'dim'
 
-    group.current.scale.lerp(scratch.setScalar(active ? 1.3 : emphasis === 'lit' ? 1.08 : 1), k)
+    const scale = active ? 1.3 : emphasis === 'lit' ? 1.08 : 1
+    group.current.scale.setScalar(approach(group.current.scale.x, scale))
     brightness.current = approach(brightness.current, dim ? 0.22 : 1)
     disc.current.color.setScalar(brightness.current)
     ring.current.color.copy(tint).multiplyScalar(brightness.current ** 1.25) // 1 → 1, 0.22 → 0.15
@@ -92,6 +109,7 @@ export function PersonNode({ person, position, tint, emphasis, active, labels, o
     fullName.current.opacity = approach(fullName.current.opacity, showFull * strength)
     firstName.current.opacity = approach(firstName.current.opacity, (1 - showFull) * strength)
     if (yearsLine.current) yearsLine.current.opacity = approach(yearsLine.current.opacity, strength)
+    if (moving) invalidate()
   })
 
   return (

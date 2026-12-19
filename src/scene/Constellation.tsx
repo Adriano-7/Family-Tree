@@ -1,5 +1,5 @@
 import { CameraControls, CameraControlsImpl } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { addEffect, Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { type Graph, lineage } from '../data/graph'
@@ -53,6 +53,9 @@ const CLOSEST_FRAME = 16
 const FRAME_MARGIN = { x: 3.5, y: 3.2 }
 /** How far the person opened is moved left, to stay clear of the panel beside the tree. */
 const PANEL_OFFSET = 3
+/** A frame that took longer than this followed a pause, and is counted as a usual one. */
+const LONGEST_FRAME_MS = 100
+const USUAL_FRAME_MS = 1000 / 60
 /** How long the pointer rests on somebody before their portrait is fetched. */
 const PREFETCH_AFTER_MS = 150
 
@@ -61,6 +64,23 @@ const { ACTION } = CameraControlsImpl
 const PAN_WITH_MOUSE = { left: ACTION.TRUCK, middle: ACTION.TRUCK, right: ACTION.TRUCK, wheel: ACTION.DOLLY }
 const PAN_WITH_TOUCH = { one: ACTION.TOUCH_TRUCK, two: ACTION.TOUCH_DOLLY_TRUCK, three: ACTION.TOUCH_DOLLY_TRUCK }
 
+/**
+ * The sky is only drawn when something moves, so the first frame after a pause would count the
+ * whole pause as its time step, and every animation (the camera's too) would jump to its end. A
+ * pause counts as a single frame instead.
+ */
+function useSteadyClock() {
+  const clock = useThree((s) => s.clock)
+  useEffect(
+    () =>
+      addEffect(() => {
+        const now = performance.now()
+        if (now - clock.oldTime > LONGEST_FRAME_MS) clock.oldTime = now - USUAL_FRAME_MS
+      }),
+    [clock],
+  )
+}
+
 /** The family tree as a sky of stars. Waits for the fonts the names are painted in. */
 export default function Constellation(props: Props) {
   const fontsReady = useFontsReady()
@@ -68,6 +88,8 @@ export default function Constellation(props: Props) {
   return (
     <Canvas
       className="sky"
+      // Drawn only when something moves (see useSteadyClock): a still sky costs nothing.
+      frameloop="demand"
       dpr={[1, 2]}
       camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 0, 60] }}
       gl={{ antialias: true }}
@@ -99,6 +121,7 @@ function Scene({
   const canvas = useThree((s) => s.gl.domElement)
   const { positions } = layout
   useTrackpadZoom(canvas)
+  useSteadyClock()
 
   /** How far the tree reaches from the middle: for the fog and how far out the camera may go. */
   const radius = useMemo(() => {

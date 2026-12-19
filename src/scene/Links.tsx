@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import type { Segment } from './layout'
@@ -76,6 +77,7 @@ export function Links({ segments, line, shown }: Props) {
   }, [pieces])
 
   useEffect(() => () => geometry.dispose(), [geometry])
+  const invalidate = useThree((s) => s.invalidate)
 
   // Additive blending: a darker colour is a fainter line.
   useEffect(() => {
@@ -97,7 +99,9 @@ export function Links({ segments, line, shown }: Props) {
       color.setXYZ(i * 2 + 1, r, g, b)
     })
     color.needsUpdate = true
-  }, [geometry, pieces, segments, line, shown])
+    // Drawn only when something changes: this is a change.
+    invalidate()
+  }, [geometry, pieces, segments, line, shown, invalidate])
 
   return (
     // Drawn before the stars, so a disc always covers the lines that reach it. Depth alone is not
