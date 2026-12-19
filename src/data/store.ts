@@ -1,4 +1,3 @@
-import bundled from '../generated/people.json'
 import { TreeError } from './errors'
 import { blobToDataUrl } from './images'
 import { normalizePerson, type StoredPerson } from './person'
@@ -41,7 +40,9 @@ function trialStore(): Store {
       return null
     }
   }
-  const current = () => (readSaved() ?? (bundled as StoredPerson[])).map(normalizePerson)
+  // The project's files are only read in trial mode, so the site online does not download them.
+  const bundled = async () => (await import('../generated/people.json')).default as StoredPerson[]
+  const current = async () => (readSaved() ?? (await bundled())).map(normalizePerson)
   const write = (people: Person[]) => {
     try {
       localStorage.setItem(TRIAL_KEY, JSON.stringify(people))
@@ -52,12 +53,12 @@ function trialStore(): Store {
 
   return {
     mode: 'trial',
-    load: async () => current(),
+    load: current,
     save: async (people) => {
       const ids = new Set(people.map((p) => p.id))
-      write([...current().filter((p) => !ids.has(p.id)), ...people])
+      write([...(await current()).filter((p) => !ids.has(p.id)), ...people])
     },
-    remove: async (id) => write(current().filter((p) => p.id !== id)),
+    remove: async (id) => write((await current()).filter((p) => p.id !== id)),
     uploadImage: (_personId, _kind, blob) => blobToDataUrl(blob),
     hasLocalChanges: () => readSaved() !== null,
     discardLocalChanges: () => {

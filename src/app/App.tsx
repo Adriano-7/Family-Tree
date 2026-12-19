@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { HOME_PERSON } from '../config'
 import { type Draft, draftRelative, type PhotoEdit, type Relative } from '../data/edit'
 import { type Filter, visiblePeople } from '../data/graph'
 import { createStore } from '../data/store'
 import type { Person } from '../data/types'
-import Constellation, { type CameraRequest } from '../scene/Constellation'
+import type { CameraRequest } from '../scene/Constellation'
 import { PersonEditor } from '../ui/editor/PersonEditor'
 import { useMediaQuery, useSelectedPerson, WIDE_SCREEN } from '../ui/hooks'
 import { PersonPanel } from '../ui/PersonPanel'
@@ -17,6 +17,9 @@ import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
 
 const store = createStore()
+// The sky of stars (three.js) is most of the code: it downloads while the people and their faces load.
+const scene = import('../scene/Constellation')
+const Constellation = lazy(() => scene)
 
 export default function App() {
   const [selectedId, select] = useSelectedPerson()
@@ -83,21 +86,23 @@ export default function App() {
   return (
     <div className={selected || editing ? 'app with-panel' : 'app'}>
       {total > 0 && (
-        <Constellation
-          graph={view.shown}
-          layout={view.layout}
-          generation={graph.generation}
-          generationCount={graph.generationCount}
-          selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
-          onSelect={pick}
-          startIds={view.startIds}
-          viewKey={view.key}
-          cameraRequest={cameraRequest}
-          inset={inset}
-          labels={labels}
-          reducedMotion={reducedMotion}
-          panelBeside={wide && (!!selected || !!editing)}
-        />
+        <Suspense fallback={null}>
+          <Constellation
+            graph={view.shown}
+            layout={view.layout}
+            generation={graph.generation}
+            generationCount={graph.generationCount}
+            selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
+            onSelect={pick}
+            startIds={view.startIds}
+            viewKey={view.key}
+            cameraRequest={cameraRequest}
+            inset={inset}
+            labels={labels}
+            reducedMotion={reducedMotion}
+            panelBeside={wide && (!!selected || !!editing)}
+          />
+        </Suspense>
       )}
 
       <Masthead
