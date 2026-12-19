@@ -3,6 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { type Graph, lineage } from '../data/graph'
+import { asset } from '../ui/format'
 import type { Layout } from './layout'
 import { Links } from './Links'
 import { type Labels, PersonNode } from './PersonNode'
@@ -52,6 +53,8 @@ const CLOSEST_FRAME = 16
 const FRAME_MARGIN = { x: 3.5, y: 3.2 }
 /** How far the person opened is moved left, to stay clear of the panel beside the tree. */
 const PANEL_OFFSET = 3
+/** How long the pointer rests on somebody before their portrait is fetched. */
+const PREFETCH_AFTER_MS = 150
 
 // The tree is a flat chart: dragging slides it, the wheel or a pinch zooms. It never rotates.
 const { ACTION } = CameraControlsImpl
@@ -121,6 +124,14 @@ function Scene({
     document.body.style.cursor = hovered ? 'pointer' : ''
     return () => void (document.body.style.cursor = '')
   }, [hovered])
+
+  // Somebody pointed at for a moment may well be opened next: their portrait is fetched meanwhile.
+  useEffect(() => {
+    const portrait = hovered ? graph.byId.get(hovered)?.portrait : null
+    if (!portrait) return
+    const timer = setTimeout(() => void (new Image().src = asset(portrait)), PREFETCH_AFTER_MS)
+    return () => clearTimeout(timer)
+  }, [graph, hovered])
 
   // ---- camera ----------------------------------------------------------------------
 

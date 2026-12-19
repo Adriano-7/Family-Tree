@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { linkCandidates, type Relative } from '../data/edit'
 import { type Graph, parentsOf, partnershipEnd, siblings } from '../data/graph'
 import { photosOf } from '../data/photos'
@@ -78,7 +78,16 @@ export function PersonPanel({
       <button type="button" className="close" onClick={onClose}>
         {strings.close}
       </button>
-      {person.portrait && <img className="portrait" src={asset(person.portrait)} alt="" />}
+      {person.portrait && (
+        <div
+          // A new box for each portrait: the last person's does not stay on show while this one loads.
+          key={person.portrait}
+          className="portrait"
+          style={person.thumb ? ({ '--thumb': `url("${asset(person.thumb)}")` } as CSSProperties) : undefined}
+        >
+          <img src={asset(person.portrait)} alt="" />
+        </div>
+      )}
       <div className="panel-body">
         <h2 id="person-name">{person.name}</h2>
         {person.nickname && <p className="known-as">{strings.knownAs(person.nickname)}</p>}
