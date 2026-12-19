@@ -1,93 +1,77 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { linkCandidates, type Relative } from '../data/edit'
-import { type Graph, partnershipEnd, siblings } from '../data/graph'
-import type { Person } from '../data/types'
-import { Avatar } from './Avatar'
-import { asset, lifeDates, lifeYears } from './format'
-import { renderBio } from './bio'
-import { AddRelative } from './AddRelative'
+import { type Graph, parentsOf, partnershipEnd, siblings } from '../data/graph'
 import { photosOf } from '../data/photos'
+import type { Person } from '../data/types'
+import { personHref } from './address'
+import { AddRelative } from './AddRelative'
+import { Avatar } from './Avatar'
+import { renderBio } from './bio'
+import { asset, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
-import { personHref } from './hooks'
+import { useEscapeKey } from './hooks'
 import { strings } from './strings'
 
 interface Props {
   graph: Graph
   person: Person
-  onClose: () => void
-  onEdit: () => void
-  /** Start a new person who will be this relative, with the name typed so far. */
-  onAdd: (relative: Relative, name: string) => void
-  /** Make somebody already in the tree this relative. */
-  onLink: (relative: Relative, id: string) => Promise<void>
   /** The family sides this person belongs to. */
   sides: string[]
+  onClose: () => void
+  onEdit: () => void
+  /** Starts a new person who will be this relative, with the name typed so far. */
+  onAdd: (relative: Relative, name: string) => void
+  /** Makes somebody already in the tree this relative. */
+  onLink: (relative: Relative, id: string) => Promise<void>
   onShowSide: (name: string) => void
-  /** Show only this person's ancestors and descendants. */
+  /** Shows only this person's ancestors and descendants. */
   onShowLine: () => void
-  /** Start choosing a second person, to see how the two are related. */
-  onRelate: () => void
-  /** Show everybody connected to this person (a link that can be sent to them). */
+  /** Shows everybody connected to this person (a link that can be sent to them). */
   onShowFamily: () => void
+  /** Starts choosing a second person, to see how the two are related. */
+  onRelate: () => void
 }
 
-function Relatives({
-  title,
-  ids,
+/** Everything about one person: dates, story, photos, relatives, and ways to change them. */
+export function PersonPanel({
   graph,
-  note,
-}: {
-  title: string
-  ids: string[]
-  graph: Props['graph']
-  /** A word about each person, after their years. */
-  note?: (id: string) => string | null
-}) {
-  const people = ids.map((id) => graph.byId.get(id)).filter((p): p is Person => !!p)
-  if (!people.length) return null
-  return (
-    <section className="relatives">
-      <h3>{title}</h3>
-      <ul>
-        {people.map((p) => (
-          <li key={p.id}>
-            <a href={personHref(p.id)}>
-              <Avatar person={p} />
-              <span>
-                {p.name}
-                <small>{[lifeYears(p), note?.(p.id)].filter(Boolean).join(' · ')}</small>
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-export function PersonPanel({ graph, person, onClose, onEdit, onAdd, onLink, sides, onShowSide, onShowLine, onRelate, onShowFamily }: Props) {
+  person,
+  sides,
+  onClose,
+  onEdit,
+  onAdd,
+  onLink,
+  onShowSide,
+  onShowLine,
+  onShowFamily,
+  onRelate,
+}: Props) {
   const panel = useRef<HTMLElement>(null)
+  const id = person.id
 
-  useEffect(() => {
-    panel.current?.focus({ preventScroll: true })
-    panel.current?.scrollTo(0, 0)
-  }, [person.id])
+  // Each person opens at the top, with the keyboard in the panel.
+  useEffect(
+    () => {
+      panel.current?.focus({ preventScroll: true })
+      panel.current?.scrollTo(0, 0)
+    },
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs again for every newly opened person
+    [id],
+  )
+  useEscapeKey(onClose)
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  const [adding, setAdding] = useState<Relative | null>(null)
-  useEffect(() => setAdding(null), [person.id])
-  const candidates = useMemo(() => (adding ? linkCandidates(graph, person.id, adding) : []), [graph, person.id, adding])
-  const photos = useMemo(() => photosOf(graph.people, person.id), [graph.people, person.id])
+  const story = useMemo(() => (person.bio ? renderBio(person.bio) : ''), [person.bio])
+  const photos = useMemo(() => photosOf(graph.people, id), [graph.people, id])
   const dates = lifeDates(person)
-  const partners = graph.spouses.get(person.id) ?? []
-  const parentCount = person.parents.filter((p) => graph.byId.has(p)).length
-  const godparents = (person.godparents ?? []).filter((g) => graph.byId.has(g))
-  const godchildren = graph.godchildren.get(person.id) ?? []
+  const partners = graph.spouses.get(id) ?? []
+  const godparents = person.godparents.filter((g) => graph.byId.has(g))
+  const godchildren = graph.godchildren.get(id) ?? []
+  const partnerNote = (partner: string) => {
+    const end = partnershipEnd(graph, id, partner)
+    if (end === 'separated') return strings.separatedNote
+    // Said of whoever lives on: under the partner's name when they are the one still alive.
+    return end === 'widowed' && !graph.byId.get(partner)?.died ? strings.widowedNote : null
+  }
 
   return (
     <aside ref={panel} className="panel" tabIndex={-1} aria-labelledby="person-name">
@@ -99,9 +83,7 @@ export function PersonPanel({ graph, person, onClose, onEdit, onAdd, onLink, sid
         <h2 id="person-name">{person.name}</h2>
         {person.nickname && <p className="known-as">{strings.knownAs(person.nickname)}</p>}
         {(dates || person.birthplace) && (
-          <p className="dates">
-            {[dates, person.birthplace && strings.bornIn(person.birthplace)].filter(Boolean).join(', ')}
-          </p>
+          <p className="dates">{[dates, person.birthplace && strings.bornIn(person.birthplace)].filter(Boolean).join(', ')}</p>
         )}
         {sides.length > 0 && (
           <div className="chips person-sides" role="group" aria-label={strings.sides}>
@@ -123,71 +105,100 @@ export function PersonPanel({ graph, person, onClose, onEdit, onAdd, onLink, sid
             {strings.showRelation}
           </button>
         </div>
-        {person.bio && <div className="story" dangerouslySetInnerHTML={{ __html: renderBio(person.bio) }} />}
+        {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
         {photos.length > 0 && (
           <section>
             <h3>{strings.photos}</h3>
-            <Gallery key={person.id} images={photos} nameOf={(id) => graph.byId.get(id)?.name ?? ''} />
+            <Gallery key={id} images={photos} nameOf={(other) => graph.byId.get(other)?.name ?? ''} />
           </section>
         )}
-        <Relatives title={strings.parents} ids={person.parents} graph={graph} />
+        <Relatives graph={graph} title={strings.parents} ids={person.parents} />
         <Relatives
+          graph={graph}
           title={partners.length > 1 ? strings.partners : strings.partner}
           ids={partners}
-          graph={graph}
-          note={(id) => {
-            const end = partnershipEnd(graph, person.id, id)
-            if (end === 'separated') return strings.separatedNote
-            // Said of whoever lives on: under the partner's name when they are the one still alive.
-            return end === 'widowed' && !graph.byId.get(id)?.died ? strings.widowedNote : null
-          }}
+          note={partnerNote}
         />
-        <Relatives title={strings.children} ids={graph.children.get(person.id) ?? []} graph={graph} />
-        <Relatives title={strings.siblings} ids={siblings(graph, person.id)} graph={graph} />
-        <Relatives title={godparents.length > 1 ? strings.godparents : strings.godparent} ids={godparents} graph={graph} />
-        <Relatives title={godchildren.length > 1 ? strings.godchildren : strings.godchild} ids={godchildren} graph={graph} />
-        {adding ? (
-          <AddRelative
-            key={adding}
-            relative={adding}
-            candidates={candidates}
-            onLink={async (id) => {
-              await onLink(adding, id)
-              setAdding(null)
-            }}
-            onCreate={(name) => onAdd(adding, name)}
-            onCancel={() => setAdding(null)}
-          />
-        ) : (
-          <div className="edit-actions">
-            <button type="button" className="button" onClick={onEdit}>
-              {strings.edit}
-            </button>
-            <button type="button" className="quiet" onClick={() => setAdding('child')}>
-              {strings.addChild}
-            </button>
-            <button type="button" className="quiet" onClick={() => setAdding('partner')}>
-              {strings.addPartner}
-            </button>
-            {parentCount < 2 && (
-              <button type="button" className="quiet" onClick={() => setAdding('parent')}>
-                {strings.addParent}
-              </button>
-            )}
-            {parentCount > 0 && (
-              <button type="button" className="quiet" onClick={() => setAdding('sibling')}>
-                {strings.addSibling}
-              </button>
-            )}
-            <button type="button" className="quiet" onClick={() => setAdding('godparent')}>
-              {strings.addGodparent}
-            </button>
-            <button type="button" className="quiet" onClick={() => setAdding('godchild')}>
-              {strings.addGodchild}
-            </button>
-          </div>
-        )}
+        <Relatives graph={graph} title={strings.children} ids={graph.children.get(id) ?? []} />
+        <Relatives graph={graph} title={strings.siblings} ids={siblings(graph, id)} />
+        <Relatives graph={graph} title={godparents.length > 1 ? strings.godparents : strings.godparent} ids={godparents} />
+        <Relatives graph={graph} title={godchildren.length > 1 ? strings.godchildren : strings.godchild} ids={godchildren} />
+        <EditActions key={id} graph={graph} person={person} onEdit={onEdit} onAdd={onAdd} onLink={onLink} />
       </div>
     </aside>
+  )
+}
+
+interface RelativesProps {
+  graph: Graph
+  title: string
+  ids: string[]
+  /** A word about a person, after their years. */
+  note?: (id: string) => string | null
+}
+
+/** A titled list of relatives, each a link that opens them. Nothing when there is nobody. */
+function Relatives({ graph, title, ids, note }: RelativesProps) {
+  const people = ids.map((id) => graph.byId.get(id)).filter((p) => p !== undefined)
+  if (!people.length) return null
+  return (
+    <section className="relatives">
+      <h3>{title}</h3>
+      <ul>
+        {people.map((p) => (
+          <li key={p.id}>
+            <a href={personHref(p.id)}>
+              <Avatar person={p} />
+              <span>
+                {p.name}
+                <small>{[lifeYears(p), note?.(p.id)].filter(Boolean).join(' · ')}</small>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** The order the "add a relative" buttons come in. */
+const RELATIVES: Relative[] = ['child', 'partner', 'parent', 'sibling', 'godparent', 'godchild']
+
+type EditActionsProps = Pick<Props, 'graph' | 'person' | 'onEdit' | 'onAdd' | 'onLink'>
+
+/** Edit the person, or add a relative: somebody already in the tree, or somebody new. Starts afresh for each person. */
+function EditActions({ graph, person, onEdit, onAdd, onLink }: EditActionsProps) {
+  const [adding, setAdding] = useState<Relative | null>(null)
+  const candidates = useMemo(() => (adding ? linkCandidates(graph, person.id, adding) : []), [graph, person.id, adding])
+
+  if (adding) {
+    return (
+      <AddRelative
+        key={adding}
+        relative={adding}
+        candidates={candidates}
+        onLink={async (id) => {
+          await onLink(adding, id)
+          setAdding(null)
+        }}
+        onCreate={(name) => onAdd(adding, name)}
+        onCancel={() => setAdding(null)}
+      />
+    )
+  }
+
+  const parentCount = parentsOf(graph, person.id).length
+  const offered = RELATIVES.filter((r) => (r === 'parent' ? parentCount < 2 : r === 'sibling' ? parentCount > 0 : true))
+  return (
+    <div className="edit-actions">
+      <button type="button" className="button" onClick={onEdit}>
+        {strings.edit}
+      </button>
+      {offered.map((relative) => (
+        <button key={relative} type="button" className="quiet" onClick={() => setAdding(relative)}>
+          {strings.addRelative[relative]}
+        </button>
+      ))}
+    </div>
   )
 }

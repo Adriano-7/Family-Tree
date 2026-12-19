@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { type PersonPhoto, peopleIn } from '../data/photos'
-import { personHref } from './hooks'
+import { personHref } from './address'
 import { asset } from './format'
 import { strings } from './strings'
 

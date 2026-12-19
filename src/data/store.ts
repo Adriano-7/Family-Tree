@@ -1,6 +1,10 @@
 import bundled from '../generated/people.json'
+import { TreeError } from './errors'
 import { blobToDataUrl } from './images'
+import { normalizePerson, type StoredPerson } from './person'
 import type { Person } from './types'
+
+export type ImageKind = 'thumb' | 'portrait' | 'photo'
 
 /** Where the family tree is kept. */
 export interface Store {
@@ -11,40 +15,41 @@ export interface Store {
   save(people: Person[]): Promise<void>
   remove(id: string): Promise<void>
   /** Stores a picture and returns the address to show it from. */
-  uploadImage(personId: string, kind: string, blob: Blob): Promise<string>
-  /** Trial mode only: throw away the changes made in this browser. */
-  reset?(): void
-  hasLocalChanges?(): boolean
+  uploadImage(personId: string, kind: ImageKind, blob: Blob): Promise<string>
+  /** Whether this browser keeps changes of its own (only ever in trial mode). */
+  hasLocalChanges(): boolean
+  /** Throws away the changes kept in this browser (only ever in trial mode). */
+  discardLocalChanges(): void
 }
 
-// ---- trial: the people from the project's files, with edits kept in this browser
+export function createStore(): Store {
+  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+  const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined
+  return url && key ? supabaseStore(url, key) : trialStore()
+}
 
-const LOCAL_KEY = 'family-tree-trial-v1'
+// ---- trial: the people from the project's files, with edits kept in this browser ----
+
+const TRIAL_KEY = 'family-tree-trial-v1'
 
 function trialStore(): Store {
-  const read = (): Person[] | null => {
+  const readSaved = (): StoredPerson[] | null => {
     try {
-      const raw = localStorage.getItem(LOCAL_KEY)
-      return raw ? (JSON.parse(raw) as Person[]) : null
+      const raw = localStorage.getItem(TRIAL_KEY)
+      return raw ? (JSON.parse(raw) as StoredPerson[]) : null
     } catch {
       return null
     }
   }
-  // People saved before family sides, separations and godparents existed have no list of them.
-  const current = () =>
-    (read() ?? (bundled as Person[])).map((p) => ({
-      ...p,
-      families: p.families ?? [],
-      separated: p.separated ?? [],
-      godparents: p.godparents ?? [],
-    }))
+  const current = () => (readSaved() ?? (bundled as StoredPerson[])).map(normalizePerson)
   const write = (people: Person[]) => {
     try {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(people))
-    } catch {
-      throw new Error('This browser has no room left to keep the changes. Photos take most of it.')
+      localStorage.setItem(TRIAL_KEY, JSON.stringify(people))
+    } catch (error) {
+      throw new TreeError('storage-full', String(error))
     }
   }
+
   return {
     mode: 'trial',
     load: async () => current(),
@@ -54,29 +59,46 @@ function trialStore(): Store {
     },
     remove: async (id) => write(current().filter((p) => p.id !== id)),
     uploadImage: (_personId, _kind, blob) => blobToDataUrl(blob),
-    reset: () => localStorage.removeItem(LOCAL_KEY),
-    hasLocalChanges: () => read() !== null,
+    hasLocalChanges: () => readSaved() !== null,
+    discardLocalChanges: () => {
+      try {
+        localStorage.removeItem(TRIAL_KEY)
+      } catch {
+        // Without storage nothing was kept, so there is nothing to throw away.
+      }
+    },
   }
 }
 
-// ---- online: a Supabase project (see supabase/setup.sql) ----------------------
+// ---- online: a Supabase project (see supabase/setup.sql) -------------------------
 
 const BUCKET = 'photos'
 
-function supabaseStore(baseUrl: string, key: string): Store {
+function supabaseStore(projectUrl: string, key: string): Store {
   // Accepts the project address with or without the "/rest/v1/" ending the dashboard shows.
-  const url = baseUrl.replace(/\/(rest\/v1)?\/*$/, '')
-  const auth = { apikey: key, Authorization: `Bearer ${key}` }
+  const url = projectUrl.replace(/\/(rest\/v1)?\/*$/, '')
   const publicPrefix = `${url}/storage/v1/object/public/${BUCKET}/`
-  // The database keeps short paths; the page needs complete addresses.
-  const toUrl = (path: string | null) => (path && !/^https?:/.test(path) ? publicPrefix + path : path)
-  const toPath = (address: string | null) => (address?.startsWith(publicPrefix) ? address.slice(publicPrefix.length) : address)
 
-  const request = async (path: string, init: RequestInit) => {
-    const response = await fetch(url + path, { ...init, headers: { ...auth, ...init.headers } })
+  // The database keeps short paths; the page needs complete addresses.
+  const toUrl = (path: string) => (/^https?:/.test(path) ? path : publicPrefix + path)
+  const toPath = (address: string) => (address.startsWith(publicPrefix) ? address.slice(publicPrefix.length) : address)
+  const mapImages = (p: Person, map: (image: string) => string): Person => ({
+    ...p,
+    thumb: p.thumb && map(p.thumb),
+    portrait: p.portrait && map(p.portrait),
+    gallery: p.gallery.map((g) => ({ ...g, src: map(g.src) })),
+  })
+
+  const request = async (path: string, init: RequestInit = {}) => {
+    let response: Response
+    try {
+      response = await fetch(url + path, { ...init, headers: { apikey: key, Authorization: `Bearer ${key}`, ...init.headers } })
+    } catch (error) {
+      throw new TreeError('unreachable', String(error))
+    }
     if (!response.ok) {
       const detail = await response.text().catch(() => '')
-      throw new Error(`The family tree could not be reached (${response.status}). ${detail.slice(0, 200)}`)
+      throw new TreeError('unreachable', `${response.status} ${detail.slice(0, 200)}`)
     }
     return response
   }
@@ -84,48 +106,15 @@ function supabaseStore(baseUrl: string, key: string): Store {
   return {
     mode: 'online',
     async load() {
-      const rows = (await (await request('/rest/v1/people?select=*&order=id', {})).json()) as Person[]
-      return rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        nickname: row.nickname ?? null,
-        born: row.born ?? null,
-        died: row.died ?? null,
-        birthplace: row.birthplace ?? null,
-        parents: row.parents ?? [],
-        spouses: row.spouses ?? [],
-        separated: row.separated ?? [],
-        godparents: row.godparents ?? [],
-        families: row.families ?? [],
-        thumb: toUrl(row.thumb ?? null),
-        portrait: toUrl(row.portrait ?? null),
-        gallery: (row.gallery ?? []).map((g) => ({ ...g, src: toUrl(g.src)! })),
-        bio: row.bio ?? '',
-      }))
+      const rows = (await (await request('/rest/v1/people?select=*&order=id')).json()) as StoredPerson[]
+      return rows.map((row) => mapImages(normalizePerson(row), toUrl))
     },
     async save(people) {
       if (!people.length) return
-      const rows = people.map((p) => ({
-        id: p.id,
-        name: p.name,
-        nickname: p.nickname ?? null,
-        born: p.born,
-        died: p.died,
-        birthplace: p.birthplace,
-        parents: p.parents,
-        spouses: p.spouses,
-        separated: p.separated,
-        godparents: p.godparents,
-        families: p.families,
-        thumb: toPath(p.thumb),
-        portrait: toPath(p.portrait),
-        gallery: p.gallery.map((g) => ({ ...g, src: toPath(g.src) })),
-        bio: p.bio,
-      }))
       await request('/rest/v1/people?on_conflict=id', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-        body: JSON.stringify(rows),
+        body: JSON.stringify(people.map((p) => mapImages(normalizePerson(p), toPath))),
       })
     },
     async remove(id) {
@@ -141,11 +130,7 @@ function supabaseStore(baseUrl: string, key: string): Store {
       })
       return publicPrefix + path
     },
+    hasLocalChanges: () => false,
+    discardLocalChanges: () => {},
   }
-}
-
-export function createStore(): Store {
-  const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-  const key = import.meta.env.VITE_SUPABASE_KEY as string | undefined
-  return url && key ? supabaseStore(url, key) : trialStore()
 }

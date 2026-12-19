@@ -1,18 +1,19 @@
 import { useId, useMemo, useState } from 'react'
 import type { Relative } from '../data/edit'
 import type { Person } from '../data/types'
-import { Avatar } from './Avatar'
-import { lifeYears } from './format'
-import { searchPeople } from './search'
+import { errorMessage } from './errors'
+import { PersonRow } from './PersonRow'
+import { findPeople } from './search'
 import { strings } from './strings'
+import { useActiveOption } from './useActiveOption'
 
 interface Props {
   relative: Relative
   /** Everybody who may be linked as this relative. */
   candidates: Person[]
-  /** Link somebody who is already in the tree. */
+  /** Links somebody who is already in the tree. */
   onLink: (id: string) => Promise<void>
-  /** Make a new person, starting from what was typed. */
+  /** Starts a new person, with what was typed as their name. */
   onCreate: (name: string) => void
   onCancel: () => void
 }
@@ -20,37 +21,32 @@ interface Props {
 /** Find somebody already in the tree to add as a relative, or start a new person. */
 export function AddRelative({ relative, candidates, onLink, onCreate, onCancel }: Props) {
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const listId = useId()
+  const matches = useMemo(() => findPeople(candidates, query), [candidates, query])
+  const name = query.trim()
 
-  const matches = useMemo(() => {
-    if (!query.trim()) return []
-    return searchPeople(candidates, query)
-      .map((hit) => hit.person)
-      .slice(0, 8)
-  }, [candidates, query])
-  // The matches, then "new person" last: an existing person is usually what is meant.
-  const rows = matches.length + 1
-
-  const choose = async (i: number) => {
+  // The matches come first, then "new person": somebody already in the tree is usually who is meant.
+  const choose = async (index: number) => {
     if (busy) return
-    if (i >= matches.length) return onCreate(query.trim())
+    if (index >= matches.length) return onCreate(name)
     setBusy(true)
     setError('')
     try {
-      await onLink(matches[i].id)
+      await onLink(matches[index].id)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setError(errorMessage(e))
       setBusy(false)
     }
   }
+  const options = useActiveOption(matches.length + 1, (i) => void choose(i))
+  const optionId = (index: number) => `${listId}-${index}`
 
   return (
     <div className="add-relative">
       <div className="add-relative-head">
-        <span>{strings.addTitle[relative]}</span>
+        <span>{strings.addRelative[relative]}</span>
         <button type="button" className="quiet" onClick={onCancel}>
           {strings.cancel}
         </button>
@@ -61,51 +57,47 @@ export function AddRelative({ relative, candidates, onLink, onCreate, onCancel }
         role="combobox"
         aria-expanded
         aria-controls={listId}
-        aria-label={strings.addTitle[relative]}
+        aria-activedescendant={optionId(options.active)}
+        aria-autocomplete="list"
+        aria-label={strings.addRelative[relative]}
         placeholder={strings.addSearch}
         autoComplete="off"
         value={query}
         disabled={busy}
         onChange={(e) => {
           setQuery(e.target.value)
-          setActive(0)
+          options.reset()
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            setActive((i) => (i + (e.key === 'ArrowDown' ? 1 : -1) + rows) % rows)
-          } else if (e.key === 'Enter') {
-            e.preventDefault()
-            void choose(active)
-          } else if (e.key === 'Escape') {
-            e.preventDefault()
+          if (e.key === 'Escape') {
+            // Closes this box, not the person panel around it.
             e.stopPropagation()
             onCancel()
-          }
+          } else options.onKeyDown(e)
         }}
       />
       <ul id={listId} role="listbox" className="add-relative-list">
-        {matches.map((p, i) => (
+        {matches.map((person, i) => (
           <li
-            key={p.id}
+            key={person.id}
+            id={optionId(i)}
             role="option"
-            aria-selected={i === active}
-            onPointerMove={() => setActive(i)}
+            aria-selected={i === options.active}
+            onPointerMove={() => options.setActive(i)}
             onClick={() => void choose(i)}
           >
-            <Avatar person={p} />
-            <span className="who">{p.name}</span>
-            <span className="years">{lifeYears(p)}</span>
+            <PersonRow person={person} />
           </li>
         ))}
         <li
+          id={optionId(matches.length)}
           role="option"
           className="create"
-          aria-selected={active === matches.length}
-          onPointerMove={() => setActive(matches.length)}
+          aria-selected={options.active === matches.length}
+          onPointerMove={() => options.setActive(matches.length)}
           onClick={() => void choose(matches.length)}
         >
-          + {query.trim() ? strings.addCreateNamed(query.trim()) : strings.addCreate}
+          + {name ? strings.addCreateNamed(name) : strings.addCreate}
         </li>
       </ul>
       {error && (

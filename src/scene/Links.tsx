@@ -105,13 +105,7 @@ export function Links({ segments, line, shown }: Props) {
     // behind the lines (most visibly when it grows under the pointer). Not marked transparent, so it
     // is drawn with the opaque stars, in renderOrder; three.js still blends it additively.
     <lineSegments geometry={geometry} frustumCulled={false} renderOrder={0}>
-      <lineBasicMaterial
-        vertexColors
-        depthWrite={false}
-        blending={THREE.AdditiveBlending}
-        toneMapped={false}
-        fog={false}
-      />
+      <lineBasicMaterial vertexColors depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} />
     </lineSegments>
   )
 }

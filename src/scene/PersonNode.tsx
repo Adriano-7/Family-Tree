@@ -1,99 +1,96 @@
 import { Billboard } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type Ref, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { Person } from '../data/types'
 import { asset, callName, labelName, lifeYears } from '../ui/format'
 import type { Vec3 } from './layout'
 import { haloTexture, initialsTexture, LABEL_ASPECT, labelTexture } from './textures'
 
+/** `lit`: part of the line in focus. `dim`: outside it. `normal`: nobody is in focus. */
 export type NodeEmphasis = 'normal' | 'lit' | 'dim'
+
+/** What is written under each star besides the first name. */
+export interface Labels {
+  surname: boolean
+  years: boolean
+}
 
 interface Props {
   person: Person
   position: Vec3
   tint: THREE.Color
   emphasis: NodeEmphasis
+  /** Hovered or selected: drawn larger, with the full name. */
   active: boolean
+  labels: Labels
   onHover: (id: string | null) => void
   onSelect: (id: string) => void
-  /** Write the last name under every star, not just the one in focus. */
-  showSurname: boolean
-  /** Write the years of birth and death under the name. */
-  showYears: boolean
 }
 
 const RADIUS = 0.9
 const LABEL_HEIGHT = 0.62
-/** Beyond this distance names stop shrinking with distance (up to GROW_MAX times). */
+/** Beyond this distance names stop shrinking with distance (up to GROW_MAX times their size). */
 const GROW_FROM = 26
 const GROW_MAX = 2.7
+/** A click that dragged further than this (in pixels) was a pan, not a choice. */
+const CLICK_SLOP = 6
 const scratch = new THREE.Vector3()
 
-export function PersonNode({ person, position, tint, emphasis, active, onHover, onSelect, showSurname, showYears }: Props) {
+/** One person: a disc with their photo or initials, a glow in their generation's colour, and their name. */
+export function PersonNode({ person, position, tint, emphasis, active, labels, onHover, onSelect }: Props) {
   const group = useRef<THREE.Group>(null)
+  const nameGroup = useRef<THREE.Group>(null)
   const disc = useRef<THREE.MeshBasicMaterial>(null)
   const ring = useRef<THREE.MeshBasicMaterial>(null)
   const glow = useRef<THREE.MeshBasicMaterial>(null)
-  const label = useRef<THREE.MeshBasicMaterial>(null)
-  const shortLabel = useRef<THREE.MeshBasicMaterial>(null)
-  const yearsLabel = useRef<THREE.MeshBasicMaterial>(null)
-  const labels = useRef<THREE.Group>(null)
-  /** Dimming darkens the disc instead of fading it: on the black sky it looks the same, but stays opaque so links behind it don't show through. */
-  const fade = useRef(1)
+  const fullName = useRef<THREE.MeshBasicMaterial>(null)
+  const firstName = useRef<THREE.MeshBasicMaterial>(null)
+  const yearsLine = useRef<THREE.MeshBasicMaterial>(null)
+  /**
+   * Dimming darkens the disc instead of fading it: on the black sky it looks the same, but it stays
+   * opaque, so the lines behind it do not show through.
+   */
+  const brightness = useRef(1)
 
+  const full = labelName(person)
+  const first = callName(person)
+  const years = labels.years ? lifeYears(person) : ''
   const initials = useMemo(() => initialsTexture(person.name, tint), [person.name, tint])
-  const nameTexture = useMemo(() => labelTexture(labelName(person)), [person.name, person.nickname])
-  const firstNameTexture = useMemo(() => labelTexture(callName(person)), [person.name, person.nickname])
-  const years = showYears ? lifeYears(person) : ''
+  const fullTexture = useMemo(() => labelTexture(full), [full])
+  const firstTexture = useMemo(() => labelTexture(first), [first])
   const yearsTexture = useMemo(() => (years ? labelTexture(years, true) : null), [years])
-  const [photo, setPhoto] = useState<THREE.Texture | null>(null)
+  const photo = usePhotoTexture(person.thumb)
 
   useEffect(() => () => initials.dispose(), [initials])
-  useEffect(() => () => nameTexture.dispose(), [nameTexture])
-  useEffect(() => () => firstNameTexture.dispose(), [firstNameTexture])
+  useEffect(() => () => fullTexture.dispose(), [fullTexture])
+  useEffect(() => () => firstTexture.dispose(), [firstTexture])
   useEffect(() => () => yearsTexture?.dispose(), [yearsTexture])
-  useEffect(() => {
-    if (!person.thumb) return
-    let alive = true
-    let loaded: THREE.Texture | undefined
-    const loader = new THREE.TextureLoader()
-    loader.setCrossOrigin('anonymous')
-    loader.load(asset(person.thumb), (t) => {
-      if (!alive) return t.dispose()
-      t.colorSpace = THREE.SRGBColorSpace
-      loaded = t
-      setPhoto(t)
-    })
-    return () => {
-      alive = false
-      loaded?.dispose()
-      setPhoto(null)
-    }
-  }, [person.thumb])
 
   useFrame(({ camera }, delta) => {
-    if (!group.current || !disc.current || !ring.current || !glow.current) return
-    if (!label.current || !shortLabel.current || !labels.current) return
+    if (!group.current || !nameGroup.current || !disc.current || !ring.current || !glow.current) return
+    if (!fullName.current || !firstName.current) return
+    // Eases every change over a few frames, at the same pace whatever the frame rate.
     const k = 1 - Math.exp(-delta * 9)
+    const approach = (from: number, to: number) => from + (to - from) * k
     const dim = emphasis === 'dim'
-    const scale = active ? 1.3 : emphasis === 'lit' ? 1.08 : 1
-    group.current.scale.lerp(scratch.setScalar(scale), k)
-    fade.current += ((dim ? 0.22 : 1) - fade.current) * k
-    disc.current.color.setScalar(fade.current)
-    ring.current.color.copy(tint).multiplyScalar(fade.current ** 1.25) // 1 → 1, 0.22 → 0.15
-    glow.current.opacity += ((dim ? 0.04 : active ? 0.5 : emphasis === 'lit' ? 0.4 : 0.3) - glow.current.opacity) * k
 
-    // Names: a first name under every star; first and last name for the one in focus.
-    const d = camera.position.distanceTo(group.current.getWorldPosition(scratch))
-    const grow = THREE.MathUtils.clamp(d / GROW_FROM, 1, GROW_MAX)
-    labels.current.scale.setScalar(grow)
-    labels.current.position.y = -RADIUS - 0.18 - (LABEL_HEIGHT / 2) * grow
-    const full = active || showSurname ? 1 : 0
+    group.current.scale.lerp(scratch.setScalar(active ? 1.3 : emphasis === 'lit' ? 1.08 : 1), k)
+    brightness.current = approach(brightness.current, dim ? 0.22 : 1)
+    disc.current.color.setScalar(brightness.current)
+    ring.current.color.copy(tint).multiplyScalar(brightness.current ** 1.25) // 1 → 1, 0.22 → 0.15
+    glow.current.opacity = approach(glow.current.opacity, dim ? 0.04 : active ? 0.5 : emphasis === 'lit' ? 0.4 : 0.3)
+
+    // Names: the first name under every star; first and last name for the one in focus (or all, if asked).
+    const distance = camera.position.distanceTo(group.current.getWorldPosition(scratch))
+    const grow = THREE.MathUtils.clamp(distance / GROW_FROM, 1, GROW_MAX)
+    nameGroup.current.scale.setScalar(grow)
+    nameGroup.current.position.y = -RADIUS - 0.18 - (LABEL_HEIGHT / 2) * grow
+    const showFull = active || labels.surname ? 1 : 0
     const strength = dim ? 0.22 : 1
-    label.current.opacity += (full * strength - label.current.opacity) * k
-    shortLabel.current.opacity += ((1 - full) * strength - shortLabel.current.opacity) * k
-    if (yearsLabel.current) yearsLabel.current.opacity += (strength - yearsLabel.current.opacity) * k
+    fullName.current.opacity = approach(fullName.current.opacity, showFull * strength)
+    firstName.current.opacity = approach(firstName.current.opacity, (1 - showFull) * strength)
+    if (yearsLine.current) yearsLine.current.opacity = approach(yearsLine.current.opacity, strength)
   })
 
   return (
@@ -126,48 +123,70 @@ export function PersonNode({ person, position, tint, emphasis, active, onHover, 
           onPointerOut={() => onHover(null)}
           onClick={(e) => {
             e.stopPropagation()
-            if (e.delta < 6) onSelect(person.id)
+            if (e.delta < CLICK_SLOP) onSelect(person.id)
           }}
         >
           <circleGeometry args={[RADIUS, 48]} />
           <meshBasicMaterial ref={disc} map={photo ?? initials} toneMapped={false} />
         </mesh>
-        <group ref={labels}>
-          {[
-            [label, nameTexture] as const,
-            [shortLabel, firstNameTexture] as const,
-          ].map(([ref, texture], i) => (
-            <mesh key={i} renderOrder={3}>
-              <planeGeometry args={[LABEL_HEIGHT * LABEL_ASPECT, LABEL_HEIGHT]} />
-              <meshBasicMaterial
-                ref={ref}
-                map={texture}
-                transparent
-                opacity={0}
-                depthWrite={false}
-                depthTest={false}
-                toneMapped={false}
-                fog={false}
-              />
-            </mesh>
-          ))}
-          {yearsTexture && (
-            <mesh renderOrder={3} position-y={-LABEL_HEIGHT * 0.82}>
-              <planeGeometry args={[LABEL_HEIGHT * LABEL_ASPECT, LABEL_HEIGHT]} />
-              <meshBasicMaterial
-                ref={yearsLabel}
-                map={yearsTexture}
-                transparent
-                opacity={0}
-                depthWrite={false}
-                depthTest={false}
-                toneMapped={false}
-                fog={false}
-              />
-            </mesh>
-          )}
+        <group ref={nameGroup}>
+          <LabelPlane material={fullName} texture={fullTexture} />
+          <LabelPlane material={firstName} texture={firstTexture} />
+          {yearsTexture && <LabelPlane material={yearsLine} texture={yearsTexture} y={-LABEL_HEIGHT * 0.82} />}
         </group>
       </group>
     </Billboard>
   )
+}
+
+/** A line of text under a star, faded in and out by its material's opacity. Always drawn on top. */
+function LabelPlane({
+  material,
+  texture,
+  y = 0,
+}: {
+  material: Ref<THREE.MeshBasicMaterial>
+  texture: THREE.Texture
+  y?: number
+}) {
+  return (
+    <mesh renderOrder={3} position-y={y}>
+      <planeGeometry args={[LABEL_HEIGHT * LABEL_ASPECT, LABEL_HEIGHT]} />
+      <meshBasicMaterial
+        ref={material}
+        map={texture}
+        transparent
+        opacity={0}
+        depthWrite={false}
+        depthTest={false}
+        toneMapped={false}
+        fog={false}
+      />
+    </mesh>
+  )
+}
+
+/** The person's photo as a texture, once it has loaded; null until then, or when there is none. */
+function usePhotoTexture(thumb: string | null): THREE.Texture | null {
+  const [loaded, setLoaded] = useState<{ thumb: string; texture: THREE.Texture } | null>(null)
+  useEffect(() => {
+    if (!thumb) return
+    let current = true
+    let texture: THREE.Texture | undefined
+    const loader = new THREE.TextureLoader()
+    loader.setCrossOrigin('anonymous')
+    loader.load(asset(thumb), (t) => {
+      if (!current) return t.dispose()
+      t.colorSpace = THREE.SRGBColorSpace
+      texture = t
+      setLoaded({ thumb, texture: t })
+    })
+    return () => {
+      current = false
+      texture?.dispose()
+      setLoaded(null)
+    }
+  }, [thumb])
+  // A texture for an earlier photo (since changed or taken away) is not shown.
+  return loaded && loaded.thumb === thumb ? loaded.texture : null
 }

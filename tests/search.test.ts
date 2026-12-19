@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../src/data/types'
-import { searchPeople } from '../src/ui/search'
+import { findPeople, searchPeople } from '../src/ui/search'
 
 const person = (name: string, extra: Partial<Person> = {}) =>
   ({ id: name, name, born: null, died: null, birthplace: null, bio: '', ...extra }) as Person
@@ -25,7 +25,10 @@ describe('searchPeople', () => {
   })
 
   it('finds people by the name they go by', () => {
-    const hits = searchPeople([...people, person('Adalberto Hugo Santos', { nickname: 'Hugo' }), person('Zeca Machado', { nickname: 'Hugo' })], 'hugo')
+    const hits = searchPeople(
+      [...people, person('Adalberto Hugo Santos', { nickname: 'Hugo' }), person('Zeca Machado', { nickname: 'Hugo' })],
+      'hugo',
+    )
     expect(hits.map((h) => [h.person.name, h.hint])).toEqual([
       ['Adalberto Hugo Santos', undefined],
       ['Zeca Machado', 'Hugo'],
@@ -46,5 +49,13 @@ describe('searchPeople', () => {
     expect(hits[1].hint).toBe('Sobrinho da Rosa.')
     expect(searchPeople(people, 'goncalo', true)[0].hint).toBe('…toda a vida, em São Gonçalo.')
     expect(searchPeople(people, 'amarante', true)[0].hint).toBe('Amarante')
+  })
+})
+
+describe('findPeople', () => {
+  it('finds nobody until something is typed, and a few people at most', () => {
+    expect(findPeople(people, ' ')).toEqual([])
+    expect(findPeople(people, 'machado').map((p) => p.name)).toEqual(['António Machado', 'Rosa Machado'])
+    expect(findPeople(people, 'machado', 1)).toHaveLength(1)
   })
 })

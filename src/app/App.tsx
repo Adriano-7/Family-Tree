@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { HOME_PERSON } from '../config'
+import { type Draft, draftRelative, type PhotoEdit, type Relative } from '../data/edit'
+import { type Filter, visiblePeople } from '../data/graph'
+import { createStore } from '../data/store'
+import type { Person } from '../data/types'
+import Constellation, { type CameraRequest } from '../scene/Constellation'
+import { PersonEditor } from '../ui/editor/PersonEditor'
+import { useMediaQuery, useSelectedPerson, WIDE_SCREEN } from '../ui/hooks'
+import { PersonPanel } from '../ui/PersonPanel'
+import { strings } from '../ui/strings'
+import { Dock } from './Dock'
+import { useLabels } from './labels'
+import { Masthead } from './Masthead'
+import { useFamilyTree } from './useFamilyTree'
+import { useTreeView } from './useTreeView'
+
+const store = createStore()
+
+export default function App() {
+  const [selectedId, select] = useSelectedPerson()
+  /** The person form, when it is open. */
+  const [editing, setEditing] = useState<Draft | null>(null)
+  const tree = useFamilyTree(store, { pauseReloads: editing !== null })
+  const { graph } = tree
+  const selected = selectedId ? graph.byId.get(selectedId) : undefined
+  const view = useTreeView(graph, tree.people !== null, selected?.id ?? null)
+  const [labels, setLabels] = useLabels()
+  const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null)
+  const wide = useMediaQuery(WIDE_SCREEN)
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+
+  useEffect(() => {
+    document.title = selected ? `${selected.name} – ${strings.title}` : strings.title
+  }, [selected])
+
+  // What the tree should stay clear of: the controls below and, on a narrow screen, the title above.
+  const masthead = useRef<HTMLElement>(null)
+  const dock = useRef<HTMLElement>(null)
+  const inset = useCallback(() => {
+    const top = window.matchMedia(WIDE_SCREEN).matches ? 0 : (masthead.current?.getBoundingClientRect().bottom ?? 0)
+    const bar = dock.current?.getBoundingClientRect()
+    return { top, bottom: bar ? window.innerHeight - bar.top : 0 }
+  }, [])
+
+  /** Somebody was clicked or found: open them, or make them the second of the two being compared. */
+  const pick = (id: string) => {
+    if (editing || !view.canPick(id)) return
+    if (view.relatingFrom && view.relatingFrom !== id) view.showFocus({ kind: 'relation', from: view.relatingFrom, to: id })
+    else select(id)
+  }
+
+  /** Choosing a filter that hides the open person closes them, so the choice is not undone. */
+  const changeFilter = (filter: Filter) => {
+    if (selected && !editing && visiblePeople(graph, filter)?.has(selected.id) === false) select(null)
+    view.setFilter(filter)
+  }
+
+  const lookAt = (target: CameraRequest['target']) => {
+    if (!editing) select(null)
+    view.showWholeTree()
+    setCameraRequest((last) => ({ target, seq: (last?.seq ?? 0) + 1 }))
+  }
+
+  const startAdding = (relative?: Relative, name?: string) => setEditing(draftRelative(graph, selected, relative, name))
+
+  const save = async (person: Person, photoEdits: PhotoEdit[]) => {
+    await tree.save(person, photoEdits, editing ?? {})
+    setEditing(null)
+    select(person.id)
+  }
+
+  const remove = async (id: string) => {
+    await tree.remove(id)
+    setEditing(null)
+    select(null)
+  }
+
+  const total = graph.people.length
+
+  return (
+    <div className={selected || editing ? 'app with-panel' : 'app'}>
+      {total > 0 && (
+        <Constellation
+          graph={view.shown}
+          layout={view.layout}
+          generation={graph.generation}
+          generationCount={graph.generationCount}
+          selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
+          onSelect={pick}
+          startIds={view.startIds}
+          viewKey={view.key}
+          cameraRequest={cameraRequest}
+          inset={inset}
+          labels={labels}
+          reducedMotion={reducedMotion}
+          panelBeside={wide && (!!selected || !!editing)}
+        />
+      )}
+
+      <Masthead
+        ref={masthead}
+        graph={graph}
+        view={view}
+        status={tree.status}
+        onPick={pick}
+        onFilter={changeFilter}
+        hasLocalChanges={tree.hasLocalChanges}
+        onDiscardLocalChanges={() => {
+          tree.discardLocalChanges()
+          setEditing(null)
+        }}
+      />
+
+      {tree.people !== null && (
+        <Dock
+          ref={dock}
+          hasHome={graph.byId.has(HOME_PERSON)}
+          hasPeople={total > 0}
+          generationCount={graph.generationCount}
+          filter={view.filter}
+          onFilter={changeFilter}
+          labels={labels}
+          onLabels={setLabels}
+          onHome={() => lookAt('home')}
+          onWholeTree={() => lookAt('everyone')}
+          onAdd={() => startAdding()}
+          addDisabled={editing !== null}
+        />
+      )}
+
+      {editing ? (
+        <PersonEditor
+          key={editing.person.id || 'new'}
+          graph={graph}
+          store={store}
+          person={editing.person}
+          sideNames={view.sides.map((side) => side.name)}
+          onSave={save}
+          onCancel={() => setEditing(null)}
+          onDelete={editing.person.id ? () => remove(editing.person.id) : undefined}
+        />
+      ) : (
+        selected && (
+          <PersonPanel
+            graph={graph}
+            person={selected}
+            sides={view.sides.filter((side) => side.line.has(selected.id)).map((side) => side.name)}
+            onClose={() => select(null)}
+            onEdit={() => setEditing({ person: selected })}
+            onAdd={startAdding}
+            onLink={(relative, otherId) => tree.link(selected.id, relative, otherId)}
+            onShowSide={(name) => {
+              changeFilter({ ...view.filter, sides: [name] })
+              // On a narrow screen the panel covers the tree: close it so the change can be seen.
+              if (!wide) select(null)
+            }}
+            // The panel closes, so the camera takes in the whole view (and, on a phone, it can be seen at all).
+            onShowLine={() => {
+              view.showFocus({ kind: 'line', id: selected.id })
+              select(null)
+            }}
+            onShowFamily={() => {
+              view.showFocus({ kind: 'family', id: selected.id })
+              select(null)
+            }}
+            onRelate={() => {
+              view.startRelating(selected.id)
+              select(null)
+            }}
+          />
+        )
+      )}
+
+      {tree.people !== null && selectedId && !selected && !editing && (
+        <p className="notice" role="status">
+          {strings.notFound}
+        </p>
+      )}
+    </div>
+  )
+}

@@ -1,9 +1,10 @@
 import { type ReactNode, useId, useMemo, useState } from 'react'
 import type { Person } from '../data/types'
 import { Avatar } from './Avatar'
-import { lifeYears } from './format'
-import { searchPeople } from './search'
+import { PersonRow } from './PersonRow'
+import { findPeople } from './search'
 import { strings } from './strings'
+import { useActiveOption } from './useActiveOption'
 
 interface Props {
   label: string
@@ -16,48 +17,52 @@ interface Props {
   tagExtra?: (id: string) => ReactNode
 }
 
-/** Chosen people as removable tags, plus a box to find and add another. */
+/** The chosen people as removable tags, and a box to find and add another. */
 export function PeoplePicker({ label, candidates, value, onChange, max = Infinity, tagExtra }: Props) {
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
   const inputId = useId()
+  const listId = useId()
   const byId = useMemo(() => new Map(candidates.map((p) => [p.id, p])), [candidates])
-  const matches = useMemo(() => {
-    if (!query.trim()) return []
-    return searchPeople(
-      candidates.filter((p) => !value.includes(p.id)),
-      query,
-    )
-      .map((hit) => hit.person)
-      .slice(0, 8)
-  }, [candidates, value, query])
+  const matches = useMemo(
+    () =>
+      findPeople(
+        candidates.filter((p) => !value.includes(p.id)),
+        query,
+      ),
+    [candidates, value, query],
+  )
+  const open = query.trim() !== ''
 
-  const add = (p: Person | undefined) => {
-    if (!p) return
-    onChange([...value, p.id])
+  const add = (person: Person) => {
+    onChange([...value, person.id])
     setQuery('')
-    setActive(0)
   }
+  const options = useActiveOption(matches.length, (i) => add(matches[i]))
+  const optionId = (person: Person) => `${listId}-${person.id}`
 
   return (
     <div className="field picker">
       <label htmlFor={inputId}>{label}</label>
       {value.length > 0 && (
         <ul className="chosen">
-          {value.map((id) => (
-            <li key={id}>
-              {byId.has(id) && <Avatar person={byId.get(id)!} />}
-              {byId.get(id)?.name ?? id}
-              {tagExtra?.(id)}
-              <button
-                type="button"
-                aria-label={strings.pickerRemove(byId.get(id)?.name ?? id)}
-                onClick={() => onChange(value.filter((v) => v !== id))}
-              >
-                ×
-              </button>
-            </li>
-          ))}
+          {value.map((id) => {
+            const person = byId.get(id)
+            const name = person?.name ?? id
+            return (
+              <li key={id}>
+                {person && <Avatar person={person} />}
+                {name}
+                {tagExtra?.(id)}
+                <button
+                  type="button"
+                  aria-label={strings.pickerRemove(name)}
+                  onClick={() => onChange(value.filter((v) => v !== id))}
+                >
+                  ×
+                </button>
+              </li>
+            )
+          })}
         </ul>
       )}
       {value.length < max && (
@@ -65,40 +70,40 @@ export function PeoplePicker({ label, candidates, value, onChange, max = Infinit
           <input
             id={inputId}
             type="text"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-activedescendant={open && matches[options.active] ? optionId(matches[options.active]) : undefined}
+            aria-autocomplete="list"
             autoComplete="off"
             placeholder={strings.pickerPlaceholder}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setActive(0)
+              options.reset()
             }}
             onKeyDown={(e) => {
-              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-                e.preventDefault()
-                const step = e.key === 'ArrowDown' ? 1 : -1
-                setActive((i) => (matches.length ? (i + step + matches.length) % matches.length : 0))
-              } else if (e.key === 'Enter') {
-                e.preventDefault()
-                add(matches[active])
-              } else if (e.key === 'Escape' && query) {
+              if (e.key === 'Escape' && query) {
+                // Only clears the box: the form stays open.
                 e.stopPropagation()
                 setQuery('')
-              }
+              } else options.onKeyDown(e)
             }}
           />
-          {query.trim() && (
-            <ul className="options">
-              {matches.map((p, i) => (
+          {open && (
+            <ul id={listId} className="options" role="listbox" aria-label={label}>
+              {matches.map((person, i) => (
                 <li
-                  key={p.id}
-                  className={i === active ? 'active' : undefined}
+                  key={person.id}
+                  id={optionId(person)}
+                  role="option"
+                  aria-selected={i === options.active}
+                  className={i === options.active ? 'active' : undefined}
                   onPointerDown={(e) => e.preventDefault()}
-                  onPointerMove={() => setActive(i)}
-                  onClick={() => add(p)}
+                  onPointerMove={() => options.setActive(i)}
+                  onClick={() => add(person)}
                 >
-                  <Avatar person={p} />
-                  <span className="who">{p.name}</span>
-                  <span className="years">{lifeYears(p)}</span>
+                  <PersonRow person={person} />
                 </li>
               ))}
               {matches.length === 0 && <li className="none">{strings.searchNoResults}</li>}

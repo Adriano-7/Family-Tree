@@ -1,33 +1,38 @@
-import { useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import type { Person } from '../data/types'
-import { Avatar } from './Avatar'
-import { lifeYears } from './format'
 import { SearchIcon } from './icons'
+import { PersonRow } from './PersonRow'
 import { searchPeople } from './search'
 import { strings } from './strings'
+import { useActiveOption } from './useActiveOption'
 
 interface Props {
   people: Person[]
   onSelect: (id: string) => void
 }
 
-/** Doubles as the keyboard route to every person: with nothing typed it lists everyone. */
+/** Finds anybody by name or by words in their story. Doubles as the keyboard route to every person: with nothing typed it lists everyone. */
 export function Search({ people, onSelect }: Props) {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
-
   const results = useMemo(() => searchPeople(people, query, true), [people, query])
 
-  const choose = (p: Person | undefined) => {
-    if (!p) return
-    onSelect(p.id)
+  const choose = (person: Person) => {
+    onSelect(person.id)
     setQuery('')
     setOpen(false)
     input.current?.blur()
   }
+  const options = useActiveOption(results.length, (i) => choose(results[i].person))
+  const optionId = (person: Person) => `${listId}-${person.id}`
+  const activeId = open && results[options.active] ? optionId(results[options.active].person) : undefined
+
+  // Keep the highlighted row in sight as it moves.
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
+  }, [activeId])
 
   return (
     <div className="search" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -39,7 +44,7 @@ export function Search({ people, onSelect }: Props) {
         aria-label={strings.searchLabel}
         aria-expanded={open}
         aria-controls={listId}
-        aria-activedescendant={open && results[active] ? `${listId}-${results[active].person.id}` : undefined}
+        aria-activedescendant={activeId}
         aria-autocomplete="list"
         placeholder={strings.searchPlaceholder}
         autoComplete="off"
@@ -47,40 +52,38 @@ export function Search({ people, onSelect }: Props) {
         onFocus={() => setOpen(true)}
         onChange={(e) => {
           setQuery(e.target.value)
-          setActive(0)
+          options.reset()
           setOpen(true)
         }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          if (e.key === 'Escape') {
+            // One step at a time: close the list, then clear what was typed, and only then is it the
+            // page's Escape (which closes the person panel). The browser's own clearing is not used:
+            // it would open the list again.
+            if (!open && !query) return
             e.preventDefault()
-            setOpen(true)
-            const step = e.key === 'ArrowDown' ? 1 : -1
-            setActive((i) => (results.length ? (i + step + results.length) % results.length : 0))
-          } else if (e.key === 'Enter') choose(results[active]?.person)
-          else if (e.key === 'Escape') setOpen(false)
+            e.stopPropagation()
+            if (open) setOpen(false)
+            else setQuery('')
+            return
+          }
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') setOpen(true)
+          options.onKeyDown(e)
         }}
       />
       {open && (
         <ul id={listId} role="listbox" aria-label={strings.searchLabel}>
-          {results.map(({ person: p, hint }, i) => (
+          {results.map(({ person, hint }, i) => (
             <li
-              key={p.id}
-              id={`${listId}-${p.id}`}
+              key={person.id}
+              id={optionId(person)}
               role="option"
-              aria-selected={i === active}
-              ref={(el) => {
-                if (el && i === active) el.scrollIntoView({ block: 'nearest' })
-              }}
+              aria-selected={i === options.active}
               onPointerDown={(e) => e.preventDefault()}
-              onPointerMove={() => setActive(i)}
-              onClick={() => choose(p)}
+              onPointerMove={() => options.setActive(i)}
+              onClick={() => choose(person)}
             >
-              <Avatar person={p} />
-              <span className="who">
-                {p.name}
-                {hint && <small>{hint}</small>}
-              </span>
-              <span className="years">{lifeYears(p)}</span>
+              <PersonRow person={person} hint={hint} />
             </li>
           ))}
           {results.length === 0 && <li className="none">{strings.searchNoResults}</li>}

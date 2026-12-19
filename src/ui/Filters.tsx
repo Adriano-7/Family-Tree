@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { FamilySide, Filter } from '../data/graph'
 import { GenerationsIcon } from './icons'
 import { strings } from './strings'
@@ -40,8 +41,7 @@ export function GenerationFilter({ generationCount, filter, onChange }: Props & 
   const first = Math.min(filter.generations?.[0] ?? 0, last)
   const all = first === 0 && last === top
   const label = all ? strings.filterAllGenerations : strings.filterGenerationsChoice(first + 1, last + 1)
-  const change = (from: number, to: number) =>
-    onChange({ ...filter, generations: from <= 0 && to >= top ? null : [from, to] })
+  const change = (from: number, to: number) => onChange({ ...filter, generations: from <= 0 && to >= top ? null : [from, to] })
   const handle = (value: number, name: string, move: (n: number) => void, onTop: boolean) => (
     <input
       type="range"
@@ -68,7 +68,7 @@ export function GenerationFilter({ generationCount, filter, onChange }: Props & 
           if (Math.abs(n - first) < Math.abs(n - last) || (n < first && first === last)) change(n, last)
           else change(first, n)
         }}
-        style={{ '--from': `${(first / top) * 100}%`, '--to': `${(last / top) * 100}%` } as React.CSSProperties}
+        style={{ '--from': `${(first / top) * 100}%`, '--to': `${(last / top) * 100}%` } as CSSProperties}
       >
         {/* When the two handles meet at the far end, the one that can still move has to be the one on top. */}
         {handle(first, strings.filterOldestGeneration, (n) => change(Math.min(n, last), last), first === last && last === top)}

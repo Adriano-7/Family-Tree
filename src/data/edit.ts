@@ -1,62 +1,11 @@
-import { buildGraph, type Graph, lineage, pairKey, siblings } from './graph'
+/**
+ * Changes to the family tree, as pure functions: each takes everybody and returns everybody
+ * after the change, plus the records that have to be written to the store.
+ */
+import { TreeError } from './errors'
+import { buildGraph, findAncestorLoop, type Graph, lineage, pairKey, parentsOf, siblings } from './graph'
+import { DATE_PATTERN, emptyPerson, tidyFamilyNames } from './person'
 import type { Person } from './types'
-
-export const DATE_PATTERN = /^\d{4}(-\d{2}(-\d{2})?)?$/
-
-export function emptyPerson(): Person {
-  return {
-    id: '',
-    name: '',
-    nickname: null,
-    born: null,
-    died: null,
-    birthplace: null,
-    parents: [],
-    spouses: [],
-    separated: [],
-    godparents: [],
-    families: [],
-    thumb: null,
-    portrait: null,
-    gallery: [],
-    bio: '',
-  }
-}
-
-/** "Maria da Silva" -> "maria-da-silva", with a number added if somebody already has it. */
-export function slugFor(name: string, taken: Iterable<string>) {
-  const used = new Set(taken)
-  const base =
-    name
-      .normalize('NFD')
-      .replace(/[̀-ͯ]/g, '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || 'person'
-  let slug = base
-  for (let n = 2; used.has(slug); n++) slug = `${base}-${n}`
-  return slug
-}
-
-/** Tidy side names; "machado" and "Machado" are the same side (the first spelling wins). */
-export function cleanFamilies(names: string[] | undefined) {
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const raw of names ?? []) {
-    const name = raw.trim().replace(/\s+/g, ' ')
-    const key = name.toLocaleLowerCase('pt')
-    if (!name || seen.has(key)) continue
-    seen.add(key)
-    out.push(name)
-  }
-  return out
-}
-
-export class EditError extends Error {
-  constructor(public reason: 'name' | 'date' | 'loop') {
-    super(reason)
-  }
-}
 
 export interface EditResult {
   /** Everybody, after the change. */
@@ -65,46 +14,61 @@ export interface EditResult {
   changed: Person[]
 }
 
-/** Adds or replaces one person and keeps everybody else consistent with them. */
-export function savePerson(people: Person[], person: Person): EditResult {
-  const clean: Person = {
+export type Relative = 'child' | 'partner' | 'parent' | 'sibling' | 'godparent' | 'godchild'
+
+/** The ids without repeats and without the person's own. */
+const others = (ids: readonly string[], self: string) => [...new Set(ids)].filter((id) => id !== self)
+
+/** Trims the text and drops repeated links and links of a person to themselves. */
+function tidy(person: Person): Person {
+  return {
     ...person,
     name: person.name.trim(),
     nickname: person.nickname?.trim() || null,
-    parents: [...new Set(person.parents)].filter((p) => p !== person.id),
-    spouses: [...new Set(person.spouses)].filter((s) => s !== person.id),
+    parents: others(person.parents, person.id),
+    spouses: others(person.spouses, person.id),
     // Only somebody who is (or was) a partner can be separated from.
-    separated: [...new Set(person.separated ?? [])].filter((s) => s !== person.id && person.spouses.includes(s)),
-    godparents: [...new Set(person.godparents ?? [])].filter((g) => g !== person.id),
-    families: cleanFamilies(person.families),
-    gallery: person.gallery.map((g) => ({ ...g, with: [...new Set(g.with ?? [])].filter((x) => x !== person.id) })),
+    separated: others(person.separated, person.id).filter((s) => person.spouses.includes(s)),
+    godparents: others(person.godparents, person.id),
+    families: tidyFamilyNames(person.families),
+    gallery: person.gallery.map((g) => ({ ...g, with: others(g.with ?? [], person.id) })),
   }
-  if (!clean.name) throw new EditError('name')
-  if ([clean.born, clean.died].some((d) => d && !DATE_PATTERN.test(d))) throw new EditError('date')
+}
 
-  const changed = [clean]
-  const next = people.filter((p) => p.id !== clean.id).map((other) => {
-    // Somebody who used to be a partner must stop pointing back, and a separation
-    // taken away on one side must go on the other too.
-    const dropPartner = other.spouses.includes(clean.id) && !clean.spouses.includes(other.id)
-    const dropSeparation = (other.separated ?? []).includes(clean.id) && !clean.separated.includes(other.id)
-    if (dropPartner || dropSeparation) {
+/** Throws a `TreeError` when a tidied record cannot join the others as it is. */
+function check(people: Person[], person: Person) {
+  if (!person.name) throw new TreeError('name')
+  if ([person.born, person.died].some((date) => date && !DATE_PATTERN.test(date))) throw new TreeError('date')
+  if (findAncestorLoop([...people.filter((p) => p.id !== person.id), person])) throw new TreeError('loop')
+}
+
+/** Throws the `TreeError` that `savePerson` would, without changing anything: a form is checked before its photos are uploaded. */
+export function checkPerson(people: Person[], person: Person): void {
+  check(people, tidy(person))
+}
+
+/** Adds or replaces one person and keeps everybody else consistent with them. */
+export function savePerson(people: Person[], person: Person): EditResult {
+  const saved = tidy(person)
+  check(people, saved)
+
+  const changed = [saved]
+  const next = people
+    .filter((p) => p.id !== saved.id)
+    .map((other) => {
+      // A former partner must stop pointing back, and a separation taken away on one side goes on the other too.
+      const dropPartner = other.spouses.includes(saved.id) && !saved.spouses.includes(other.id)
+      const dropSeparation = other.separated.includes(saved.id) && !saved.separated.includes(other.id)
+      if (!dropPartner && !dropSeparation) return other
       const updated = {
         ...other,
-        spouses: dropPartner ? other.spouses.filter((s) => s !== clean.id) : other.spouses,
-        separated: (other.separated ?? []).filter((s) => s !== clean.id),
+        spouses: dropPartner ? other.spouses.filter((s) => s !== saved.id) : other.spouses,
+        separated: other.separated.filter((s) => s !== saved.id),
       }
       changed.push(updated)
       return updated
-    }
-    return other
-  })
-  next.push(clean)
-  try {
-    buildGraph(next)
-  } catch {
-    throw new EditError('loop')
-  }
+    })
+  next.push(saved)
   return { people: next, changed }
 }
 
@@ -115,15 +79,16 @@ export function deletePerson(people: Person[], id: string): EditResult {
     .filter((p) => p.id !== id)
     .map((other) => {
       const inPhotos = other.gallery.some((g) => g.with?.includes(id))
-      const mentioned = [other.parents, other.spouses, other.separated ?? [], other.godparents ?? []].some((list) => list.includes(id))
-      if (!mentioned && !inPhotos) return other
+      const linked = [other.parents, other.spouses, other.separated, other.godparents].some((ids) => ids.includes(id))
+      if (!linked && !inPhotos) return other
+      const without = (ids: string[]) => ids.filter((x) => x !== id)
       const updated = {
         ...other,
-        parents: other.parents.filter((p) => p !== id),
-        spouses: other.spouses.filter((s) => s !== id),
-        separated: (other.separated ?? []).filter((s) => s !== id),
-        godparents: (other.godparents ?? []).filter((g) => g !== id),
-        gallery: inPhotos ? other.gallery.map((g) => (g.with ? { ...g, with: g.with.filter((x) => x !== id) } : g)) : other.gallery,
+        parents: without(other.parents),
+        spouses: without(other.spouses),
+        separated: without(other.separated),
+        godparents: without(other.godparents),
+        gallery: inPhotos ? other.gallery.map((g) => (g.with ? { ...g, with: without(g.with) } : g)) : other.gallery,
       }
       changed.push(updated)
       return updated
@@ -131,30 +96,35 @@ export function deletePerson(people: Person[], id: string): EditResult {
   return { people: next, changed }
 }
 
-export type Relative = 'child' | 'partner' | 'parent' | 'sibling' | 'godparent' | 'godchild'
-
 /**
  * Who could be linked to this person as that relative without breaking the tree: not themselves,
  * not their own ancestors or descendants (for a child, parent or sibling), nobody already linked
  * that way, and nobody who already has two parents (as a child) or other parents (as a sibling).
  */
-export function linkCandidates(graph: Graph<Person>, id: string, relative: Relative): Person[] {
+export function linkCandidates(graph: Graph, id: string, relative: Relative): Person[] {
   const me = graph.byId.get(id)
   if (!me) return []
   const line = lineage(graph, id).line
-  const knownParents = (p: Person) => p.parents.filter((x) => graph.byId.has(x))
   const partners = new Set(graph.spouses.get(id) ?? [])
   const children = new Set(graph.children.get(id) ?? [])
   const brothers = new Set(siblings(graph, id))
+  const parentCount = (p: Person) => parentsOf(graph, p.id).length
   return graph.people.filter((p) => {
     if (p.id === id) return false
-    if (relative === 'partner') return !partners.has(p.id)
-    if (relative === 'godparent') return !(me.godparents ?? []).includes(p.id)
-    if (relative === 'godchild') return !(p.godparents ?? []).includes(id)
-    if (line.has(p.id)) return false
-    if (relative === 'child') return !children.has(p.id) && knownParents(p).length < 2
-    if (relative === 'parent') return knownParents(me).length < 2
-    return !brothers.has(p.id) && knownParents(p).length === 0
+    switch (relative) {
+      case 'partner':
+        return !partners.has(p.id)
+      case 'godparent':
+        return !me.godparents.includes(p.id)
+      case 'godchild':
+        return !p.godparents.includes(id)
+      case 'child':
+        return !line.has(p.id) && !children.has(p.id) && parentCount(p) < 2
+      case 'parent':
+        return !line.has(p.id) && parentCount(me) < 2
+      case 'sibling':
+        return !line.has(p.id) && !brothers.has(p.id) && parentCount(p) === 0
+    }
   })
 }
 
@@ -163,25 +133,107 @@ export function linkCandidates(graph: Graph<Person>, id: string, relative: Relat
  * person wrote down. `savePerson` reads a record's partners as the complete list, so a record
  * changed for another reason must carry them all, or the missing ones would be dropped.
  */
-export function withAllPartners(graph: Graph<Person>, p: Person): Person {
+export function withAllPartners(graph: Graph, p: Person): Person {
   const spouses = [...new Set([...p.spouses, ...(graph.spouses.get(p.id) ?? [])])]
   return { ...p, spouses, separated: spouses.filter((s) => graph.separated.has(pairKey(p.id, s))) }
 }
 
-/** The one record to change so that `other` becomes this relative of `me`. */
-export function linkExisting(graph: Graph<Person>, mine: Person, relative: Relative, theirs: Person): Person {
+/** The one record to change so that `theirs` becomes this relative of `mine`. */
+export function linkExisting(graph: Graph, mine: Person, relative: Relative, theirs: Person): Person {
   const me = withAllPartners(graph, mine)
   const other = withAllPartners(graph, theirs)
-  if (relative === 'partner') return { ...me, spouses: [...me.spouses, other.id] }
-  if (relative === 'parent') return { ...me, parents: [...me.parents, other.id] }
-  if (relative === 'godparent') return { ...me, godparents: [...(me.godparents ?? []), other.id] }
-  if (relative === 'godchild') return { ...other, godparents: [...(other.godparents ?? []), me.id] }
-  if (relative === 'sibling') return { ...other, parents: me.parents.filter((p) => graph.byId.has(p)) }
-  // A child with no parents yet gets this person's partner too, as a new child would, when there is only one.
-  const partners = graph.spouses.get(me.id) ?? []
-  const known = other.parents.filter((p) => graph.byId.has(p))
-  return { ...other, parents: known.length === 0 && partners.length === 1 ? [me.id, partners[0]] : [...known, me.id] }
+  switch (relative) {
+    case 'partner':
+      return { ...me, spouses: [...me.spouses, other.id] }
+    case 'parent':
+      return { ...me, parents: [...me.parents, other.id] }
+    case 'godparent':
+      return { ...me, godparents: [...me.godparents, other.id] }
+    case 'godchild':
+      return { ...other, godparents: [...other.godparents, me.id] }
+    case 'sibling':
+      return { ...other, parents: parentsOf(graph, me.id) }
+    case 'child': {
+      // A child with no parents yet gets this person's partner too, as a new child would, when there is only one.
+      const partners = graph.spouses.get(me.id) ?? []
+      const known = parentsOf(graph, other.id)
+      return { ...other, parents: known.length === 0 && partners.length === 1 ? [me.id, partners[0]] : [...known, me.id] }
+    }
+  }
 }
+
+/** Makes somebody already in the tree this relative of a person; null when either is missing. */
+export function linkRelative(graph: Graph, id: string, relative: Relative, otherId: string): EditResult | null {
+  const [me, other] = [graph.byId.get(id), graph.byId.get(otherId)]
+  if (!me || !other) return null
+  return savePerson(graph.people, linkExisting(graph, me, relative, other))
+}
+
+// ---- the person form ---------------------------------------------------------
+
+/** Who to link a new person to once they are saved, when they were added as somebody's parent or godparent. */
+export interface DraftLinks {
+  /** Add the saved person as a parent of this child. */
+  parentOf?: string
+  /** Add the saved person as a godparent of this godchild. */
+  godparentOf?: string
+}
+
+/** What the person form starts with: the record to edit, and the links to make on saving. */
+export interface Draft extends DraftLinks {
+  person: Person
+}
+
+/** A new person's form, already linked to `of` as this relative when one is given. */
+export function draftRelative(graph: Graph, of?: Person, relative?: Relative, name = ''): Draft {
+  const person = { ...emptyPerson(), name }
+  if (!of || !relative) return { person }
+  switch (relative) {
+    case 'child': {
+      // With a single partner, the child is taken to be theirs too.
+      const partners = graph.spouses.get(of.id) ?? []
+      return { person: { ...person, parents: partners.length === 1 ? [of.id, partners[0]] : [of.id] } }
+    }
+    case 'partner':
+      return { person: { ...person, spouses: [of.id] } }
+    case 'sibling':
+      return { person: { ...person, parents: parentsOf(graph, of.id) } }
+    case 'godchild':
+      return { person: { ...person, godparents: [of.id] } }
+    case 'parent':
+      return { person, parentOf: of.id }
+    case 'godparent':
+      return { person, godparentOf: of.id }
+  }
+}
+
+/**
+ * Saves what the person form holds: the person, the changes to photos other people keep that
+ * they appear in, and the link to the child or godchild they were added for.
+ */
+export function saveEdit(people: Person[], person: Person, photoEdits: PhotoEdit[] = [], links: DraftLinks = {}): EditResult {
+  let result = savePerson(people, person)
+  const changed = [...result.changed]
+  const then = (next: EditResult) => {
+    result = next
+    changed.push(...next.changed)
+  }
+  if (photoEdits.length) then(editPhotos(result.people, photoEdits))
+
+  const linkTo = (id: string | undefined, change: (record: Person) => Partial<Person>) => {
+    const record = id && result.people.find((p) => p.id === id)
+    if (!record) return
+    const complete = withAllPartners(buildGraph(result.people), record)
+    then(savePerson(result.people, { ...complete, ...change(complete) }))
+  }
+  linkTo(links.parentOf, (child) => ({ parents: [...child.parents, person.id] }))
+  linkTo(links.godparentOf, (godchild) => ({ godparents: [...godchild.godparents, person.id] }))
+
+  // A record changed twice is written once, as it ended up.
+  return { people: result.people, changed: [...new Map(changed.map((p) => [p.id, p])).values()] }
+}
+
+// ---- photos kept by somebody else ------------------------------------------------
 
 /** A change to a photo kept in somebody else's gallery, made by somebody who appears in it. */
 export interface PhotoEdit {
@@ -189,25 +241,29 @@ export interface PhotoEdit {
   owner: string
   src: string
   caption: string
+  /** Everybody in it besides the owner. */
   with: string[]
 }
 
-/** Writes changes to photos into the galleries they are kept in. */
+/** Writes changes to photos into the galleries they are kept in. A photo that did not really change is left alone. */
 export function editPhotos(people: Person[], edits: PhotoEdit[]): EditResult {
   const changed: Person[] = []
   const next = people.map((p) => {
     const mine = edits.filter((e) => e.owner === p.id)
     if (!mine.length) return p
     let touched = false
-    const gallery = p.gallery.map((g) => {
-      const edit = mine.find((e) => e.src === g.src)
-      if (!edit) return g
-      const withIds = [...new Set(edit.with)].filter((x) => x !== p.id)
+    const gallery = p.gallery.map((photo) => {
+      const edit = mine.find((e) => e.src === photo.src)
+      if (!edit) return photo
       const caption = edit.caption.trim()
-      if (caption === g.caption && withIds.join() === (g.with ?? []).join()) return g
+      const tagged = new Set(edit.with.filter((id) => id !== p.id))
+      const before = photo.with ?? []
+      const sameTags = tagged.size === new Set(before).size && before.every((id) => tagged.has(id))
+      // The same people in another order is no change: the record is not written again for it.
+      if (caption === photo.caption && sameTags) return photo
       touched = true
-      const { with: _, ...rest } = g
-      return { ...rest, caption, ...(withIds.length ? { with: withIds } : {}) }
+      const { with: _, ...rest } = photo
+      return { ...rest, caption, ...(tagged.size ? { with: [...tagged] } : {}) }
     })
     if (!touched) return p
     const updated = { ...p, gallery }

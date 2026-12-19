@@ -1,39 +1,54 @@
+import { TreeError } from './errors'
+
 export interface PreparedImage {
   blob: Blob
   width: number
   height: number
 }
 
+/** The sizes pictures are stored at. `cover` crops to exactly that size; otherwise the picture fits inside it. */
+export const IMAGE_SIZES = {
+  thumb: { width: 256, height: 256, cover: true },
+  portrait: { width: 900, height: 1100, cover: false },
+  photo: { width: 1600, height: 1600, cover: false },
+} as const
+
 /**
- * Shrinks a photo in the browser before it is stored, so a 10 MB phone picture
- * becomes a couple of hundred kB. `cover` crops to exactly the given size.
+ * Shrinks a picture in the browser before it is stored, so a 10 MB phone photo becomes a couple
+ * of hundred kB. Throws a `TreeError` when the file is not a picture the browser can read.
  */
-export async function prepareImage(file: Blob, maxWidth: number, maxHeight: number, cover = false): Promise<PreparedImage> {
-  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+export async function prepareImage(file: Blob, size: (typeof IMAGE_SIZES)[keyof typeof IMAGE_SIZES]): Promise<PreparedImage> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch (error) {
+    throw new TreeError('unreadable-image', String(error))
+  }
+  const { cover } = size
   const scale = cover
-    ? Math.max(maxWidth / bitmap.width, maxHeight / bitmap.height)
-    : Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height)
-  const width = cover ? maxWidth : Math.round(bitmap.width * scale)
-  const height = cover ? maxHeight : Math.round(bitmap.height * scale)
+    ? Math.max(size.width / bitmap.width, size.height / bitmap.height)
+    : Math.min(1, size.width / bitmap.width, size.height / bitmap.height)
+  const width = cover ? size.width : Math.round(bitmap.width * scale)
+  const height = cover ? size.height : Math.round(bitmap.height * scale)
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const drawnWidth = bitmap.width * scale
-  const drawnHeight = bitmap.height * scale
+  const [drawnWidth, drawnHeight] = [bitmap.width * scale, bitmap.height * scale]
   // When cropping, keep the upper part: faces are rarely at the bottom.
-  canvas
-    .getContext('2d')!
-    .drawImage(bitmap, (width - drawnWidth) / 2, cover ? (height - drawnHeight) * 0.25 : 0, drawnWidth, drawnHeight)
+  const top = cover ? (height - drawnHeight) * 0.25 : 0
+  canvas.getContext('2d')!.drawImage(bitmap, (width - drawnWidth) / 2, top, drawnWidth, drawnHeight)
   bitmap.close()
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84))
-  if (!blob) throw new Error('This picture could not be read.')
+  if (!blob) throw new TreeError('unreadable-image', 'the canvas could not be encoded')
   return { blob, width, height }
 }
 
-export const blobToDataUrl = (blob: Blob) =>
-  new Promise<string>((resolve, reject) => {
+/** The picture as a `data:` address, to keep it inside a text record (trial mode). */
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
     const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error)
+    reader.addEventListener('load', () => resolve(String(reader.result)))
+    reader.addEventListener('error', () => reject(reader.error))
     reader.readAsDataURL(blob)
   })
+}

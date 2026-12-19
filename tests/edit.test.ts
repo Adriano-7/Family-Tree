@@ -1,16 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { deletePerson, EditError, emptyPerson, linkCandidates, linkExisting, savePerson, slugFor } from '../src/data/edit'
+import {
+  checkPerson,
+  deletePerson,
+  draftRelative,
+  editPhotos,
+  linkCandidates,
+  linkExisting,
+  saveEdit,
+  savePerson,
+} from '../src/data/edit'
+import type { TreeError } from '../src/data/errors'
 import { buildGraph } from '../src/data/graph'
+import { emptyPerson, newPersonId, normalizePerson } from '../src/data/person'
 
 const person = (id: string, more: Partial<ReturnType<typeof emptyPerson>> = {}) => ({ ...emptyPerson(), id, name: id, ...more })
 
-describe('slugFor', () => {
+describe('newPersonId', () => {
   it('makes a plain id from a name', () => {
-    expect(slugFor('  Íris da Conceição ', [])).toBe('iris-da-conceicao')
-    expect(slugFor('???', [])).toBe('person')
+    expect(newPersonId('  Íris da Conceição ', [])).toBe('iris-da-conceicao')
+    expect(newPersonId('???', [])).toBe('person')
   })
   it('adds a number when the id is taken', () => {
-    expect(slugFor('Ana Santos', ['ana-santos', 'ana-santos-2'])).toBe('ana-santos-3')
+    expect(newPersonId('Ana Santos', ['ana-santos', 'ana-santos-2'])).toBe('ana-santos-3')
   })
 })
 
@@ -37,7 +48,7 @@ describe('savePerson', () => {
       try {
         run()
       } catch (e) {
-        return (e as EditError).reason
+        return (e as TreeError).reason
       }
     }
     expect(reason(() => savePerson([], person('a', { name: '  ' })))).toBe('name')
@@ -131,7 +142,13 @@ describe('linking somebody already in the tree', () => {
 })
 
 describe('photos shared between people', () => {
-  const photo = (src: string, withIds?: string[]) => ({ src, caption: '', width: 1, height: 1, ...(withIds ? { with: withIds } : {}) })
+  const photo = (src: string, withIds?: string[]) => ({
+    src,
+    caption: '',
+    width: 1,
+    height: 1,
+    ...(withIds ? { with: withIds } : {}),
+  })
 
   it('shows a photo to everybody tagged in it', async () => {
     const { photosOf, peopleIn } = await import('../src/data/photos')
@@ -156,9 +173,12 @@ describe('photos shared between people', () => {
     expect(changed.map((p) => p.id)).toEqual(['ana'])
   })
 
-  it('lets somebody in a photo change it in the gallery it is kept in', async () => {
-    const { editPhotos } = await import('../src/data/edit')
-    const people = [person('ana', { gallery: [photo('a.webp', ['rui']), photo('b.webp', ['rui'])] }), person('rui'), person('eva')]
+  it('lets somebody in a photo change it in the gallery it is kept in', () => {
+    const people = [
+      person('ana', { gallery: [photo('a.webp', ['rui']), photo('b.webp', ['rui'])] }),
+      person('rui'),
+      person('eva'),
+    ]
     const { people: next, changed } = editPhotos(people, [
       { owner: 'ana', src: 'a.webp', caption: ' Praia ', with: ['eva', 'rui', 'ana'] },
       { owner: 'ana', src: 'b.webp', caption: '', with: [] },
@@ -178,8 +198,14 @@ describe('godparents', () => {
 
   it('links somebody already in the tree as a godparent or a godchild', () => {
     const graph = buildGraph([person('a'), person('b'), person('c', { godparents: ['a'] })])
-    expect(linkExisting(graph, graph.byId.get('a')!, 'godparent', graph.byId.get('b')!)).toMatchObject({ id: 'a', godparents: ['b'] })
-    expect(linkExisting(graph, graph.byId.get('b')!, 'godchild', graph.byId.get('c')!)).toMatchObject({ id: 'c', godparents: ['a', 'b'] })
+    expect(linkExisting(graph, graph.byId.get('a')!, 'godparent', graph.byId.get('b')!)).toMatchObject({
+      id: 'a',
+      godparents: ['b'],
+    })
+    expect(linkExisting(graph, graph.byId.get('b')!, 'godchild', graph.byId.get('c')!)).toMatchObject({
+      id: 'c',
+      godparents: ['a', 'b'],
+    })
     expect(linkCandidates(graph, 'a', 'godchild').map((p) => p.id)).toEqual(['b'])
     expect(linkCandidates(graph, 'c', 'godparent').map((p) => p.id)).toEqual(['b'])
   })
@@ -188,5 +214,82 @@ describe('godparents', () => {
     const { people, changed } = deletePerson([person('a'), person('b', { godparents: ['a'] })], 'a')
     expect(people[0].godparents).toEqual([])
     expect(changed.map((p) => p.id)).toEqual(['b'])
+  })
+})
+
+describe('photos shared between people: no change, no write', () => {
+  it('leaves the owner alone when the same people come back in another order', () => {
+    const people = [
+      person('ana', { gallery: [{ src: 'a.webp', caption: 'Praia', width: 1, height: 1, with: ['rui', 'eva'] }] }),
+      person('rui'),
+      person('eva'),
+    ]
+    // The editor sends the people already in the photo, then the person being edited.
+    expect(editPhotos(people, [{ owner: 'ana', src: 'a.webp', caption: 'Praia', with: ['eva', 'rui'] }]).changed).toEqual([])
+  })
+})
+
+describe('checkPerson', () => {
+  it('finds the same mistakes as saving, without saving anything', () => {
+    const start = [person('a'), person('b', { parents: ['a'] })]
+    expect(() => checkPerson(start, person('a', { parents: ['b'] }))).toThrow(expect.objectContaining({ reason: 'loop' }))
+    expect(() => checkPerson(start, person('c', { died: 'ontem' }))).toThrow(expect.objectContaining({ reason: 'date' }))
+    expect(() => checkPerson(start, person('c', { parents: ['a'] }))).not.toThrow()
+  })
+})
+
+describe('draftRelative', () => {
+  const graph = buildGraph([
+    person('mae', { spouses: ['pai'] }),
+    person('pai', { spouses: ['mae'] }),
+    person('filha', { parents: ['mae', 'pai'] }),
+    person('solteiro'),
+  ])
+  const draft = (of: string, relative: Parameters<typeof draftRelative>[2]) =>
+    draftRelative(graph, graph.byId.get(of), relative, 'Nova')
+
+  it('starts an empty person when nobody is chosen', () => {
+    expect(draftRelative(graph)).toEqual({ person: { ...emptyPerson(), name: '' } })
+  })
+
+  it('gives a child both parents when there is a single partner', () => {
+    expect(draft('mae', 'child').person).toMatchObject({ name: 'Nova', parents: ['mae', 'pai'] })
+    expect(draft('solteiro', 'child').person.parents).toEqual(['solteiro'])
+  })
+
+  it('links partners, siblings and godchildren on the new record', () => {
+    expect(draft('solteiro', 'partner').person.spouses).toEqual(['solteiro'])
+    expect(draft('filha', 'sibling').person.parents).toEqual(['mae', 'pai'])
+    expect(draft('filha', 'godchild').person.godparents).toEqual(['filha'])
+  })
+
+  it('links parents and godparents on the existing record, once the new one is saved', () => {
+    expect(draft('solteiro', 'parent')).toMatchObject({ person: { parents: [] }, parentOf: 'solteiro' })
+    expect(draft('solteiro', 'godparent')).toMatchObject({ godparentOf: 'solteiro' })
+  })
+})
+
+describe('saveEdit', () => {
+  it("saves a new parent and adds them to the child, with the child's partners kept", () => {
+    const start = [person('filho', { spouses: ['nora'] }), person('nora')]
+    const { people, changed } = saveEdit(start, person('pai'), [], { parentOf: 'filho' })
+    expect(people.find((p) => p.id === 'filho')).toMatchObject({ parents: ['pai'], spouses: ['nora'] })
+    expect(changed.map((p) => p.id).sort()).toEqual(['filho', 'pai'])
+  })
+
+  it('writes each record once, as it ended up', () => {
+    const start = [person('afilhado'), person('ana', { gallery: [{ src: 'a.webp', caption: '', width: 1, height: 1 }] })]
+    const { changed } = saveEdit(start, person('rui'), [{ owner: 'ana', src: 'a.webp', caption: 'Festa', with: ['rui'] }], {
+      godparentOf: 'afilhado',
+    })
+    expect(changed.map((p) => p.id).sort()).toEqual(['afilhado', 'ana', 'rui'])
+    expect(changed.find((p) => p.id === 'afilhado')!.godparents).toEqual(['rui'])
+  })
+})
+
+describe('normalizePerson', () => {
+  it('fills in the fields an older record lacks, and drops any it should not have', () => {
+    const stored = { id: 'a', name: 'Ana', born: '1950', extra: 'x' } as Parameters<typeof normalizePerson>[0]
+    expect(normalizePerson(stored)).toEqual({ ...emptyPerson(), id: 'a', name: 'Ana', born: '1950' })
   })
 })

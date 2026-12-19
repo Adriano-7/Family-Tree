@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addressPath, readAddress, sideSlug } from '../src/ui/hooks'
+import { addressPath, personHref, readAddress, readPersonId, sideSlug } from '../src/ui/address'
 
 describe('sideSlug', () => {
   it('writes a side of the family as a plain link', () => {
@@ -29,7 +29,22 @@ describe('shareable addresses', () => {
   })
 
   it('writes back what it reads', () => {
-    for (const path of ['/', '/machado', '/linhagem/rosa-machado', '/familia/rosa-machado', '/parentesco/rosa-machado/adriano-alexandre-machado'])
+    for (const path of [
+      '/',
+      '/machado',
+      '/linhagem/rosa-machado',
+      '/familia/rosa-machado',
+      '/parentesco/rosa-machado/adriano-alexandre-machado',
+    ])
       expect(addressPath(readAddress(path))).toBe(path)
+  })
+})
+
+describe('readPersonId', () => {
+  it('reads the person an address opens, and survives a broken one', () => {
+    expect(readPersonId(personHref('joão-silva'))).toBe('joão-silva')
+    expect(readPersonId('#/p/maria%')).toBe('maria%')
+    expect(readPersonId('#/outra')).toBeNull()
+    expect(readPersonId('')).toBeNull()
   })
 })
