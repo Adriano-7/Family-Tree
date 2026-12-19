@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph, closeFamily, connected, familySides, household, lineage, generationsBetween, partnershipEnd, relation, relatives, siblings, visiblePeople } from '../src/data/graph'
+import {
+  buildGraph,
+  closeFamily,
+  connected,
+  familySides,
+  household,
+  lineage,
+  generationsBetween,
+  partnershipEnd,
+  relation,
+  relatives,
+  siblings,
+  visiblePeople,
+} from '../src/data/graph'
 import { computeLayout, cropLayout, LAYER_GAP } from '../src/scene/layout'
 
 const person = (id: string, parents: string[] = [], spouses: string[] = [], born: string | null = null) => ({
@@ -166,7 +179,7 @@ describe('computeLayout', () => {
     expect((x('ana') - x('joao')) * (x('a1') - x('joao'))).toBeGreaterThan(0)
     // the two families' lines never share a stretch of the row
     const span = (parent: string) => {
-      const xs = segments.filter((s) => s.kind === 'descent' && s.parents.includes(parent)).flatMap((s) => [s.a[0], s.b[0]])
+      const xs = segments.flatMap((s) => (s.kind === 'descent' && s.parents.includes(parent) ? [s.a[0], s.b[0]] : []))
       return [Math.min(...xs), Math.max(...xs)]
     }
     const [anaSpan, evaSpan] = [span('ana'), span('eva')]
@@ -234,7 +247,16 @@ describe('family sides and filters', () => {
   it('keeps a stretch of generations', () => {
     const g = buildGraph(people())
     expect([...generationsBetween(g, 0, 0)].sort()).toEqual(['grandma', 'grandpa', 'nonno'])
-    expect([...generationsBetween(g, 0, 1)].sort()).toEqual(['aunt', 'dad', 'grandma', 'grandpa', 'in-law', 'mum', 'nonno', 'uncle'])
+    expect([...generationsBetween(g, 0, 1)].sort()).toEqual([
+      'aunt',
+      'dad',
+      'grandma',
+      'grandpa',
+      'in-law',
+      'mum',
+      'nonno',
+      'uncle',
+    ])
     expect([...generationsBetween(g, 1, 1)].sort()).toEqual(['aunt', 'dad', 'in-law', 'mum', 'uncle'])
     expect([...generationsBetween(g, 2, 2)].sort()).toEqual(['brother', 'me'])
   })
@@ -295,12 +317,13 @@ describe('family sides and filters', () => {
     expect(relation(g, 'a', 'b')!.steps).toEqual({ up: 1, down: 1, half: true })
   })
 
-  it('lists a person\'s relatives: blood relatives and partners, not in-laws', () => {
+  it("lists a person's relatives: blood relatives and partners, not in-laws", () => {
     const g = buildGraph([...people(), person('stranger'), person('stranger-kid', ['stranger'])])
     const mine = relatives(g, 'me')
     expect(mine.has('me')).toBe(false)
     // Mum's side and dad's side, uncle and aunt, brother and child.
-    for (const id of ['mum', 'dad', 'grandpa', 'grandma', 'nonno', 'uncle', 'aunt', 'brother', 'kid']) expect(mine.has(id)).toBe(true)
+    for (const id of ['mum', 'dad', 'grandpa', 'grandma', 'nonno', 'uncle', 'aunt', 'brother', 'kid'])
+      expect(mine.has(id)).toBe(true)
     // The uncle's partner married in: not a relative of mine.
     expect(mine.has('in-law')).toBe(false)
     expect(mine.has('stranger')).toBe(false)
@@ -312,7 +335,7 @@ describe('family sides and filters', () => {
     expect(relatives(g, 'nobody').size).toBe(0)
   })
 
-  it('shows everybody connected to a person: blood relatives and their partners, not partners\' families', () => {
+  it("shows everybody connected to a person: blood relatives and their partners, not partners' families", () => {
     const g = buildGraph([...people(), person('stranger'), person('stranger-kid', ['stranger'])])
     const mine = connected(g, 'me')
     for (const id of ['me', 'mum', 'dad', 'grandpa', 'grandma', 'nonno', 'uncle', 'aunt', 'brother', 'kid', 'in-law'])
@@ -345,12 +368,11 @@ describe('family sides and filters', () => {
     // Both have died: shown as a couple, not as a widow(er).
     expect(partnershipEnd(g, 'i', 'j')).toBeNull()
     expect(g.spouses.get('h')).toEqual(['g'])
-    expect(computeLayout(g).segments.filter((s) => s.kind === 'partner').map((s) => s.ended ?? null).sort()).toEqual([
-      'separated',
-      'separated',
-      'widowed',
-      null,
-      null,
-    ].sort())
+    expect(
+      computeLayout(g)
+        .segments.filter((s) => s.kind === 'partner')
+        .map((s) => s.ended ?? null)
+        .sort(),
+    ).toEqual(['separated', 'separated', 'widowed', null, null].sort())
   })
 })
