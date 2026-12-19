@@ -29,7 +29,8 @@ const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"><r
 describe('build-content', () => {
   it('builds people, text and photos', () => {
     const r = build({
-      'people/ana.md': '---\nname: Ana\nborn: 1938-04-12\ndied: 2015\nportrait: me.svg\ngallery:\n  - file: me.svg\n    caption: Hello\n    with: [rui]\n---\n\nSome *text*.',
+      'people/ana.md':
+        '---\nname: Ana\nborn: 1938-04-12\ndied: 2015\nportrait: me.svg\ngallery:\n  - file: me.svg\n    caption: Hello\n    with: [rui]\n---\n\nSome *text*.',
       'people/rui.md': '---\nname: Rui\nparents: [ana]\nfamilies: [Santos]\nseparated: [ana]\n---\n',
       'photos/ana/me.svg': svg,
     })
@@ -66,5 +67,20 @@ describe('build-content', () => {
     expect(r.ok).toBe(false)
     expect(r.stderr).toMatch(/own ancestor/)
     expect(r.stderr).toMatch(/people\/c\.md: "name" is required/)
+  })
+
+  it('reports two photos that would be saved under the same name', () => {
+    const r = build({
+      'people/ana.md': '---\nname: Ana\ngallery: [praia.jpg, praia.png]\n---\n',
+      'photos/ana/praia.jpg': svg,
+      'photos/ana/praia.png': svg,
+    })
+    expect(r.ok).toBe(false)
+    expect(r.stderr).toMatch(/photos "praia\.jpg" and "praia\.png" would both be saved as praia\.webp/)
+  })
+
+  it('trims the place of birth', () => {
+    const r = build({ 'people/ana.md': '---\nname: Ana\nbirthplace: "  Amarante "\n---\n' })
+    expect(r.people[0].birthplace).toBe('Amarante')
   })
 })

@@ -5,23 +5,43 @@ import type { Plugin } from 'vite'
 import { loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 
-/** Rebuilds people.json and the photos whenever something in content/ changes. */
+/**
+ * Rebuilds people.json and the photos whenever something in content/ changes. One build at a time:
+ * a change made during a build starts one more build once it is done, so the last change always counts.
+ */
 function contentPlugin(): Plugin {
   return {
     name: 'family-content',
     configureServer(server) {
       const dir = path.resolve('content')
+      const { logger } = server.config
       server.watcher.add(dir)
+
+      let running = false
+      let again = false
+      const rebuild = () => {
+        if (running) {
+          again = true
+          return
+        }
+        running = true
+        execFile(process.execPath, ['scripts/build-content.mjs'], (err, _out, stderr) => {
+          if (err) logger.error(stderr || err.message)
+          else logger.info('content rebuilt')
+          running = false
+          if (again) {
+            again = false
+            rebuild()
+          }
+        })
+      }
+
+      // Saving several files at once (or an editor's temporary files) is a single change.
       let timer: ReturnType<typeof setTimeout> | undefined
       server.watcher.on('all', (_event, file) => {
         if (!file.startsWith(dir + path.sep)) return
         clearTimeout(timer)
-        timer = setTimeout(() => {
-          execFile(process.execPath, ['scripts/build-content.mjs'], (err, _out, stderr) => {
-            if (err) server.config.logger.error(stderr || err.message)
-            else server.config.logger.info('content rebuilt')
-          })
-        }, 150)
+        timer = setTimeout(rebuild, 150)
       })
     },
   }
