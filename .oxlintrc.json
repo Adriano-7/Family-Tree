@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // oxlint rather than ESLint: typescript-eslint does not support TypeScript 7 yet.
+  "plugins": ["typescript", "react", "jsx-a11y", "unicorn", "oxc", "import", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error"
+  },
+  "env": { "browser": true, "es2022": true },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/react-in-jsx-scope": "off",
+    "react/no-unstable-nested-components": ["error", { "allowAsProps": true }],
+    "typescript/no-explicit-any": "error",
+    "typescript/consistent-type-imports": "error",
+    "import/no-cycle": "error",
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "prefer-const": "error",
+
+    // The target is ES2022: `toSorted` and `toReversed` are not available. Sorting a fresh copy is fine.
+    "unicorn/no-array-sort": "off",
+    "unicorn/no-array-reverse": "off",
+    // Closures inside factories (the stores) and test helpers next to their tests read better.
+    "unicorn/consistent-function-scoping": "off",
+    // Records are immutable: a spread in `map` is the point, not an accident.
+    "oxc/no-map-spread": "off",
+    // The stylesheet is imported for its side effect.
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
+    // The search boxes follow the ARIA combobox pattern (an input with a `listbox` of `option`s): the
+    // options take the pointer, the input takes the keyboard. A native <select> cannot do this.
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "jsx-a11y/no-noninteractive-element-to-interactive-role": "off",
+    "jsx-a11y/click-events-have-key-events": "off",
+    "jsx-a11y/no-noninteractive-element-interactions": "off",
+    // Misreads a <datalist> <option value> as an unlabelled control.
+    "jsx-a11y/control-has-associated-label": "off",
+    // Focus moves into a form only when the visitor has just asked to open it.
+    "jsx-a11y/no-autofocus": "off"
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**", "vite.config.ts", "tests/**"],
+      "env": { "node": true },
+      // The scripts work through files one at a time on purpose: photos are big, and errors come out in order.
+      "rules": { "no-console": "off", "no-await-in-loop": "off" }
+    }
+  ],
+  "ignorePatterns": ["dist", "src/generated", "public/photos", "tests/__snapshots__"]
+}

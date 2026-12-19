@@ -21,5 +21,3 @@ A family tree the whole family can browse and edit in the browser. Each person i
 npm install
 npm run dev
 ```
-
-

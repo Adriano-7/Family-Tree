@@ -1,0 +1,8 @@
+dist
+src/generated
+public/photos
+backups
+content
+tests/__snapshots__
+package-lock.json
+tests/fixtures
