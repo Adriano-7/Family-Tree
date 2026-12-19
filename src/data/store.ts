@@ -104,11 +104,19 @@ function supabaseStore(projectUrl: string, key: string): Store {
     return response
   }
 
+  /** The last answer, and the people read from it. */
+  let last: { text: string; people: Person[] } | null = null
+
   return {
     mode: 'online',
     async load() {
-      const rows = (await (await request('/rest/v1/people?select=*&order=id')).json()) as StoredPerson[]
-      return rows.map((row) => mapImages(normalizePerson(row), toUrl))
+      const text = await (await request('/rest/v1/people?select=*&order=id')).text()
+      // The tree is read again whenever the visitor comes back to the page: when nobody changed
+      // anything, the very same people come back, and nothing is worked out or drawn again.
+      if (text === last?.text) return last.people
+      const people = (JSON.parse(text) as StoredPerson[]).map((row) => mapImages(normalizePerson(row), toUrl))
+      last = { text, people }
+      return people
     },
     async save(people) {
       if (!people.length) return
