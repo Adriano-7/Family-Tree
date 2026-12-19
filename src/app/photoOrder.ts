@@ -31,11 +31,18 @@ export function photoOrder(graph: Graph, positions: Map<string, Vec3>, around: s
 
 /**
  * Asks for the faces, nearest first to where the camera goes: whoever is open, otherwise whoever
- * it starts on. Asked again whenever that changes. It starts as soon as the people arrive, before
- * the stars are drawn.
+ * it starts on. Asked again whenever that changes.
+ *
+ * @param ready nothing is asked for until then
  */
-export function usePhotoOrder(graph: Graph, positions: Map<string, Vec3>, startIds: string[], selectedId: string | null) {
+export function usePhotoOrder(
+  graph: Graph,
+  positions: Map<string, Vec3>,
+  startIds: string[],
+  selectedId: string | null,
+  ready: boolean,
+) {
   useEffect(() => {
-    prioritise(photoOrder(graph, positions, selectedId ? [selectedId] : startIds))
-  }, [graph, positions, startIds, selectedId])
+    if (ready) prioritise(photoOrder(graph, positions, selectedId ? [selectedId] : startIds))
+  }, [graph, positions, startIds, selectedId, ready])
 }

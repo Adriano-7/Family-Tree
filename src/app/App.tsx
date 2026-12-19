@@ -17,7 +17,7 @@ import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
 
 const store = createStore()
-// The sky of stars (three.js) is most of the code: it downloads while the people and their faces load.
+// The sky of stars (three.js) is most of the code: it downloads while the people load.
 const scene = import('../scene/Constellation')
 const Constellation = lazy(() => scene)
 
@@ -29,7 +29,10 @@ export default function App() {
   const { graph } = tree
   const selected = selectedId ? graph.byId.get(selectedId) : undefined
   const view = useTreeView(graph, tree.people !== null, selected?.id ?? null)
-  usePhotoOrder(graph, view.layout.positions, view.startIds, selected?.id ?? null)
+  // The faces wait for the stars they are drawn on: on a slow connection they would only delay them.
+  const [sceneLoaded, setSceneLoaded] = useState(false)
+  useEffect(() => void scene.then(() => setSceneLoaded(true)), [])
+  usePhotoOrder(graph, view.layout.positions, view.startIds, selected?.id ?? null, sceneLoaded)
   const [labels, setLabels] = useLabels()
   const [cameraRequest, setCameraRequest] = useState<CameraRequest | null>(null)
   const wide = useMediaQuery(WIDE_SCREEN)
