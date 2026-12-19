@@ -14,6 +14,8 @@ export type PendingImage = Blob | string
 export interface OwnPhoto {
   key: string
   image: PendingImage
+  /** Its small copy, for the grid of photos; null for an older photo stored without one. */
+  thumb: PendingImage | null
   /** Where to show it from in the form. */
   preview: string
   caption: string
@@ -27,6 +29,8 @@ export interface OwnPhoto {
 export interface SharedPhoto {
   owner: string
   src: string
+  /** Its small copy, when it has one. */
+  thumb?: string
   caption: string
   /** Everybody else in it, besides its owner and this person. */
   with: string[]
@@ -90,7 +94,8 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
     photos: person.gallery.map((g) => ({
       key: photoKey(),
       image: g.src,
-      preview: asset(g.src),
+      thumb: g.thumb ?? null,
+      preview: asset(g.thumb ?? g.src),
       caption: g.caption,
       width: g.width,
       height: g.height,
@@ -103,6 +108,7 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
           .map((photo) => ({
             owner: photo.owner,
             src: photo.src,
+            ...(photo.thumb ? { thumb: photo.thumb } : {}),
             caption: photo.caption,
             with: (photo.with ?? []).filter((id) => id !== person.id && id !== photo.owner),
             present: true,
@@ -157,7 +163,15 @@ export async function uploadPictures(
   const { portrait } = form
   const [newPortrait, photos] = await Promise.all([
     portrait.kind === 'new' ? Promise.all([store(portrait.thumb, 'thumb'), store(portrait.full, 'portrait')]) : null,
-    Promise.all(form.photos.map(async (photo) => ({ ...photo, image: await store(photo.image, 'photo') }))),
+    Promise.all(
+      form.photos.map(async (photo) => {
+        const [image, thumb] = await Promise.all([
+          store(photo.image, 'photo'),
+          photo.thumb === null ? null : store(photo.thumb, 'photoThumb'),
+        ])
+        return { ...photo, image, thumb }
+      }),
+    ),
   ])
   const [thumb, full] = newPortrait ?? (portrait.kind === 'keep' ? [stored.thumb, stored.portrait] : [null, null])
   return {
@@ -171,6 +185,7 @@ export async function uploadPictures(
       portrait: full,
       gallery: photos.map((photo) => ({
         src: photo.image,
+        ...(photo.thumb ? { thumb: photo.thumb } : {}),
         caption: photo.caption.trim(),
         width: photo.width,
         height: photo.height,
@@ -182,10 +197,13 @@ export async function uploadPictures(
 
 /** `current` with the addresses of the pictures uploaded from `before`, which became `after`: the form may have changed meanwhile. */
 export function keepUploads(current: PersonForm, before: PersonForm, after: PersonForm): PersonForm {
-  const uploaded = new Map(after.photos.map((photo) => [photo.key, photo.image]))
+  const uploaded = new Map(after.photos.map((photo) => [photo.key, photo]))
   return {
     ...current,
     portrait: current.portrait === before.portrait ? after.portrait : current.portrait,
-    photos: current.photos.map((photo) => ({ ...photo, image: uploaded.get(photo.key) ?? photo.image })),
+    photos: current.photos.map((photo) => {
+      const stored = uploaded.get(photo.key)
+      return stored ? { ...photo, image: stored.image, thumb: stored.thumb } : photo
+    }),
   }
 }

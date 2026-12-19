@@ -1,5 +1,9 @@
 import { TreeError } from './errors'
 
+/** A photo no bigger than its small copy would be needs none: the grid of photos shows the photo itself. */
+export const needsSmallCopy = ({ width, height }: { width: number; height: number }) =>
+  width > IMAGE_SIZES.photoThumb.width || height > IMAGE_SIZES.photoThumb.height
+
 export interface PreparedImage {
   blob: Blob
   width: number
@@ -11,6 +15,8 @@ export const IMAGE_SIZES = {
   thumb: { width: 256, height: 256, cover: true },
   portrait: { width: 900, height: 1100, cover: false },
   photo: { width: 1600, height: 1600, cover: false },
+  /** A photo's small copy, for the grid in the person panel (the full photo is for the lightbox). */
+  photoThumb: { width: 600, height: 600, cover: false },
 } as const
 
 /**

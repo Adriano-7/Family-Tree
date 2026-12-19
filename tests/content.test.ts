@@ -30,16 +30,27 @@ describe('build-content', () => {
   it('builds people, text and photos', () => {
     const r = build({
       'people/ana.md':
-        '---\nname: Ana\nborn: 1938-04-12\ndied: 2015\nportrait: me.svg\ngallery:\n  - file: me.svg\n    caption: Hello\n    with: [rui]\n---\n\nSome *text*.',
+        '---\nname: Ana\nborn: 1938-04-12\ndied: 2015\nportrait: me.svg\ngallery:\n  - file: me.svg\n    caption: Hello\n    with: [rui]\n  - big.svg\n---\n\nSome *text*.',
       'people/rui.md': '---\nname: Rui\nparents: [ana]\nfamilies: [Santos]\nseparated: [ana]\n---\n',
       'photos/ana/me.svg': svg,
+      'photos/ana/big.svg': svg.replace(/400/g, '1200').replace(/600/g, '900'),
     })
     expect(r.stderr).toBe('')
     const ana = r.people.find((p: { id: string }) => p.id === 'ana')
     expect(ana).toMatchObject({ name: 'Ana', born: '1938-04-12', died: '2015', thumb: 'photos/ana/_thumb.webp' })
     expect(ana.bio).toBe('Some *text*.')
-    expect(ana.gallery[0]).toMatchObject({ src: 'photos/ana/me.webp', caption: 'Hello', width: 400, height: 600, with: ['rui'] })
+    expect(ana.gallery[0]).toEqual({ src: 'photos/ana/me.webp', caption: 'Hello', width: 400, height: 600, with: ['rui'] })
+    // A photo bigger than 600 px also gets a small copy, for the grid of photos.
+    expect(ana.gallery[1]).toEqual({
+      src: 'photos/ana/big.webp',
+      thumb: 'photos/ana/small/big.webp',
+      caption: '',
+      width: 1200,
+      height: 900,
+    })
     expect(fs.existsSync(path.join(r.photos, 'ana', '_thumb.webp'))).toBe(true)
+    expect(fs.existsSync(path.join(r.photos, 'ana', 'small', 'big.webp'))).toBe(true)
+    expect(fs.existsSync(path.join(r.photos, 'ana', 'small', 'me.webp'))).toBe(false)
     expect(r.people.find((p: { id: string }) => p.id === 'rui').parents).toEqual(['ana'])
     expect(r.people.find((p: { id: string }) => p.id === 'rui').families).toEqual(['Santos'])
     expect(ana.families).toEqual([])

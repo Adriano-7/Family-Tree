@@ -60,6 +60,23 @@ describe('uploading the pictures', () => {
     })
   })
 
+  it('uploads a new photo with its small copy; an older photo without one stays without', async () => {
+    const form = initialForm(graph, ana)
+    form.photos.push({ ...form.photos[0], key: 'new', image: blob('full'), thumb: blob('small'), preview: '' })
+    const send = upload()
+    const { form: uploaded, pictures } = await uploadPictures(form, ana, send)
+    expect(send.mock.calls.map(([kind]) => kind).sort()).toEqual(['photo', 'photoThumb'])
+    expect(pictures.gallery[0]).not.toHaveProperty('thumb')
+    expect(pictures.gallery[1]).toMatchObject({
+      src: expect.stringMatching(/^photo-/),
+      thumb: expect.stringMatching(/^photoThumb-/),
+    })
+    // Both addresses are remembered, so trying again uploads neither.
+    const again = upload()
+    await uploadPictures(keepUploads(form, form, uploaded), ana, again)
+    expect(again).not.toHaveBeenCalled()
+  })
+
   it('takes a new portrait or none', async () => {
     const form = initialForm(graph, ana)
     const changed = await uploadPictures(

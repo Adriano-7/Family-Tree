@@ -15,6 +15,7 @@
     "test": "vitest run",
     "import": "npm run content && node scripts/import-to-supabase.mjs",
     "backup": "node scripts/backup-from-supabase.mjs",
+    "add-gallery-thumbs": "node scripts/add-gallery-thumbs.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "oxlint",
     "format": "prettier --write .",

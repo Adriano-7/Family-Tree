@@ -42,7 +42,9 @@ for (const p of people) {
     bio: p.bio,
     thumb: await upload(p.thumb),
     portrait: await upload(p.portrait),
-    gallery: await Promise.all(p.gallery.map(async (g) => ({ ...g, src: await upload(g.src) }))),
+    gallery: await Promise.all(
+      p.gallery.map(async (g) => ({ ...g, src: await upload(g.src), ...(g.thumb ? { thumb: await upload(g.thumb) } : {}) })),
+    ),
   })
 }
 

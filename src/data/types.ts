@@ -1,5 +1,7 @@
 export interface GalleryImage {
   src: string
+  /** A small copy for the grid of photos; older photos have none, and show `src` there too. */
+  thumb?: string
   caption: string
   width: number
   height: number

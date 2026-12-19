@@ -18,6 +18,8 @@ const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/
 const LINK_FIELDS = ['parents', 'spouses', 'separated', 'godparents']
 /** The names the portrait is saved under, next to the gallery photos. */
 const PORTRAIT_FILES = { thumb: '_thumb.webp', portrait: '_portrait.webp' }
+/** Where the small copies of the gallery photos go (IMAGE_SIZES.photoThumb in src/data/images.ts): a folder of their own, so no name can clash. */
+const SMALL_DIR = 'small'
 
 const errors = []
 const fail = (file, message) => errors.push(`${file}: ${message}`)
@@ -230,8 +232,12 @@ async function withPhotos(record, produced) {
         continue
       }
       const size = await render(g.file, name, (img) => img.resize(1600, 1600, { fit: 'inside', withoutEnlargement: true }))
+      // A photo no bigger than its small copy would be needs none (needsSmallCopy in src/data/images.ts).
+      const small = size.width > 600 || size.height > 600
+      if (small) await render(g.file, `${SMALL_DIR}/${name}`, (img) => img.resize(600, 600, { fit: 'inside' }))
       person.gallery.push({
         src: `photos/${record.id}/${name}`,
+        ...(small ? { thumb: `photos/${record.id}/${SMALL_DIR}/${name}` } : {}),
         caption: g.caption,
         ...size,
         ...(g.with?.length ? { with: g.with } : {}),

@@ -3,7 +3,7 @@ import { blobToDataUrl } from './images'
 import { normalizePerson, type StoredPerson } from './person'
 import type { Person } from './types'
 
-export type ImageKind = 'thumb' | 'portrait' | 'photo'
+export type ImageKind = 'thumb' | 'portrait' | 'photo' | 'photoThumb'
 
 /** Where the family tree is kept. */
 export interface Store {
@@ -87,7 +87,7 @@ function supabaseStore(projectUrl: string, key: string): Store {
     ...p,
     thumb: p.thumb && map(p.thumb),
     portrait: p.portrait && map(p.portrait),
-    gallery: p.gallery.map((g) => ({ ...g, src: map(g.src) })),
+    gallery: p.gallery.map((g) => ({ ...g, src: map(g.src), ...(g.thumb ? { thumb: map(g.thumb) } : {}) })),
   })
 
   const request = async (path: string, init: RequestInit = {}) => {

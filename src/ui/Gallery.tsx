@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { type PersonPhoto, peopleIn } from '../data/photos'
 import { personHref } from './address'
 import { asset } from './format'
+import { preload } from './preload'
 import { strings } from './strings'
 
 export function Gallery({ images, nameOf }: { images: PersonPhoto[]; nameOf: (id: string) => string }) {
@@ -18,13 +19,27 @@ export function Gallery({ images, nameOf }: { images: PersonPhoto[]; nameOf: (id
 
   const step = (by: number) => setIndex((i) => (i === null ? i : (i + by + images.length) % images.length))
 
+  // With a photo open, the ones on either side are fetched, so the arrows show them at once.
+  useEffect(() => {
+    if (index === null || images.length < 2) return
+    preload(images[(index + 1) % images.length].src)
+    preload(images[(index - 1 + images.length) % images.length].src)
+  }, [index, images])
+
   return (
     <>
       <ul className="gallery">
         {images.map((img, i) => (
           <li key={`${img.owner}:${img.src}`}>
-            <button type="button" onClick={() => setIndex(i)} aria-label={`${strings.openPhoto}: ${img.caption || i + 1}`}>
-              <img src={asset(img.src)} alt={img.caption} width={img.width} height={img.height} loading="lazy" />
+            <button
+              type="button"
+              onClick={() => setIndex(i)}
+              // About to be opened: the whole photo is fetched meanwhile (the grid shows its small copy).
+              onPointerEnter={() => preload(img.src)}
+              onFocus={() => preload(img.src)}
+              aria-label={`${strings.openPhoto}: ${img.caption || i + 1}`}
+            >
+              <img src={asset(img.thumb ?? img.src)} alt={img.caption} width={img.width} height={img.height} loading="lazy" />
             </button>
             {img.caption && <p>{img.caption}</p>}
           </li>

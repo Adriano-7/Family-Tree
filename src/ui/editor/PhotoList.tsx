@@ -45,7 +45,7 @@ export function PhotoList({ photos, shared, candidates, onPhotos, onShared, onAd
           {present.map((photo) => (
             <PhotoRow
               key={`${photo.owner}:${photo.src}`}
-              src={asset(photo.src)}
+              src={asset(photo.thumb ?? photo.src)}
               caption={photo.caption}
               tagged={photo.with}
               // Its owner is in it already.

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkPerson, type PhotoEdit } from '../../data/edit'
 import { type Graph, lineage } from '../../data/graph'
-import { IMAGE_SIZES, prepareImage } from '../../data/images'
+import { IMAGE_SIZES, needsSmallCopy, prepareImage } from '../../data/images'
 import { newPersonId } from '../../data/person'
 import type { Store } from '../../data/store'
 import type { Person } from '../../data/types'
@@ -96,11 +96,17 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
   const addPhotos = async (files: File[]) => {
     setError('')
     try {
-      const prepared = await Promise.all(files.map((file) => prepareImage(file, IMAGE_SIZES.photo)))
-      const added = prepared.map(({ blob, width, height }) => ({
+      const prepared = await Promise.all(
+        files.map(async (file) => {
+          const full = await prepareImage(file, IMAGE_SIZES.photo)
+          return { ...full, small: needsSmallCopy(full) ? (await prepareImage(file, IMAGE_SIZES.photoThumb)).blob : null }
+        }),
+      )
+      const added = prepared.map(({ blob, width, height, small }) => ({
         key: photoKey(),
         image: blob,
-        preview: preview(blob),
+        thumb: small,
+        preview: preview(small ?? blob),
         caption: '',
         width,
         height,

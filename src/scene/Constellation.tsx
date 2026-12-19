@@ -3,7 +3,7 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { type Graph, lineage } from '../data/graph'
-import { asset } from '../ui/format'
+import { preload } from '../ui/preload'
 import type { Layout } from './layout'
 import { Links } from './Links'
 import { type Labels, PersonNode } from './PersonNode'
@@ -129,7 +129,7 @@ function Scene({
   useEffect(() => {
     const portrait = hovered ? graph.byId.get(hovered)?.portrait : null
     if (!portrait) return
-    const timer = setTimeout(() => void (new Image().src = asset(portrait)), PREFETCH_AFTER_MS)
+    const timer = setTimeout(() => preload(portrait), PREFETCH_AFTER_MS)
     return () => clearTimeout(timer)
   }, [graph, hovered])
 
