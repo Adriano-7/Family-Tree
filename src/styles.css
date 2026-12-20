@@ -1377,6 +1377,23 @@ button:disabled {
   translate: -50% 0;
 }
 
+/* A name with no room by its face, among many: shown while the face is pointed at, over the others. */
+.face-name.crowded {
+  visibility: hidden;
+}
+
+.face:hover .face-name.crowded,
+.face:focus-visible .face-name.crowded,
+.face.lit .face-name.crowded {
+  visibility: visible;
+}
+
+.face:hover,
+.face:focus-visible,
+.face.lit {
+  z-index: 1;
+}
+
 .face-name.above {
   top: auto;
   bottom: calc(100% + 7px);

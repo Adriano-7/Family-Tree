@@ -16,8 +16,10 @@ import { type PhotoPeople, roundSpot } from '../../data/photos'
 import type { Person, PhotoSpot } from '../../data/types'
 import { findFaces } from '../../lib/faces/detect'
 import { personHref } from '../address'
+import { namesTogether } from '../format'
 import { strings } from '../strings'
 import { centredIn, CORNERS, type Corner, moveSpot, overlap, resizeSpot, scaleSpot, squareAt, usualSide } from './spot'
+import { type Box, type Label, placeLabels } from './labels'
 import { suggestPeople } from './suggest'
 import { type Anchor, WhoIsThis } from './WhoIsThis'
 
@@ -68,6 +70,15 @@ const spotStyle = (spot: PhotoSpot): CSSProperties => ({
   height: percent(spot.h),
 })
 
+/** Where a name stands, in pixels from the top left corner of its square; null when it has no room. */
+type Offset = { left: number; top: number } | null
+
+/** A face found and not named yet, as the name under it is known by. */
+const suggestionKey = (spot: PhotoSpot) => `?${spot.x}:${spot.y}`
+
+/** The bigger faces first: in a group, the people nearer the camera. */
+const biggerFirst = (a: [string, PhotoSpot], b: [string, PhotoSpot]) => b[1].w * b[1].h - a[1].w * a[1].h
+
 /** The room the "Quem é?" card takes, in pixels, before it is first measured: its box and six people. */
 const CARD_ROOM = 340
 /** The least room the card is given, in pixels: past its box, the people in it scroll. */
@@ -102,6 +113,12 @@ export function PhotoFaces({
   const size = useMemo(() => ({ width, height }), [width, height])
   const byId = useMemo(() => new Map(everyone.map((p) => [p.id, p])), [everyone])
   const nameOf = (id: string) => byId.get(id)?.name ?? ''
+  /** The names on the photo: short, like under the stars, so a group photo has room for them. */
+  const shortNames = useMemo(
+    () => namesTogether(Object.keys(value.faces).flatMap((id) => byId.get(id) ?? [])),
+    [value.faces, byId],
+  )
+  const shortNameOf = (id: string) => shortNames.get(id) ?? nameOf(id)
   const stage = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const fit = useFit(stage, width, height)
@@ -228,6 +245,44 @@ export function PhotoFaces({
           !(active && overlap(active.spot, s) > 0.4),
       )
     : []
+  // Where the names go: never on top of each other, and off the faces around where that can be done.
+  // A name with no room shows only while its face is pointed at. Worked out after each change, from
+  // the names as they are drawn, and in the same order each time, so pointing moves nothing.
+  const others = squares.filter(([id]) => id !== active?.id)
+  // What the places depend on, as text: the names in order (with what they say, so a new name is
+  // measured again), every square, and the size the photo is shown at.
+  const layout = JSON.stringify({
+    labels: [
+      ...others.sort(biggerFirst).map(([id, spot]) => [id, spot, shortNameOf(id)]),
+      ...suggestions.map((spot): [string, PhotoSpot] => [suggestionKey(spot), spot]).sort(biggerFirst),
+    ],
+    faces: [...others.map(([, spot]) => spot), ...suggestions, ...(active ? [active.spot] : [])],
+    fit,
+  })
+  const [places, setPlaces] = useState<{ sig: string; at: ReadonlyMap<string, Offset> }>({ sig: '', at: new Map() })
+  useLayoutEffect(() => {
+    const el = frame.current
+    if (!el?.clientWidth) return
+    const { labels: order, faces } = JSON.parse(layout) as { labels: [string, PhotoSpot][]; faces: PhotoSpot[] }
+    const [w, h] = [el.clientWidth, el.clientHeight]
+    const box = (s: PhotoSpot): Box => ({ x: s.x * w, y: s.y * h, w: s.w * w, h: s.h * h })
+    const drawn = new Map([...el.querySelectorAll<HTMLElement>('[data-label]')].map((node) => [node.dataset.label, node]))
+    const labels: Label[] = order.flatMap(([key, spot]) => {
+      const node = drawn.get(key)
+      // A name that is not drawn at all (on a phone, "Quem é?") takes no room.
+      return node?.offsetWidth ? [{ key, face: box(spot), width: node.offsetWidth, height: node.offsetHeight }] : []
+    })
+    const placed = placeLabels(labels, faces.map(box), { width: w, height: h })
+    const at = new Map<string, Offset>(
+      labels.map(({ key, face }) => {
+        const b = placed.get(key)
+        return [key, b ? { left: Math.round(b.x - face.x), top: Math.round(b.y - face.y) } : null]
+      }),
+    )
+    const sig = JSON.stringify([...at])
+    setPlaces((last) => (last.sig === sig ? last : { sig, at }))
+  }, [layout])
+
   const candidates = useMemo(() => everyone.filter((p) => !(p.id in value.faces)), [everyone, value.faces])
   const suggested = useMemo(
     () =>
@@ -391,13 +446,16 @@ export function PhotoFaces({
               aria-label={strings.faceOf(nameOf(id))}
               onClick={() => choose({ spot, id })}
             >
-              <Pill spot={spot}>{nameOf(id)}</Pill>
+              <Pill spot={spot} labelKey={id} at={places.at.get(id)}>
+                {shortNameOf(id)}
+              </Pill>
             </button>
           ) : (
             <a
               key={id}
               className={lit === id ? 'face lit' : 'face'}
               href={personHref(id)}
+              aria-label={nameOf(id)}
               style={spotStyle(spot)}
               onClick={() => onOpen?.(id)}
               onPointerEnter={() => setHovered(id)}
@@ -405,21 +463,25 @@ export function PhotoFaces({
               onFocus={() => setHovered(id)}
               onBlur={() => setHovered(null)}
             >
-              <Pill spot={spot}>{nameOf(id)}</Pill>
+              <Pill spot={spot} labelKey={id} at={places.at.get(id)}>
+                {shortNameOf(id)}
+              </Pill>
             </a>
           ),
         )}
 
         {suggestions.map((spot, i) => (
           <button
-            key={`${spot.x}:${spot.y}`}
+            key={suggestionKey(spot)}
             type="button"
             className="face suggested"
             style={{ ...spotStyle(spot), '--i': i } as CSSProperties}
             aria-label={strings.whoIsThis}
             onClick={() => choose({ spot, id: null })}
           >
-            <Pill spot={spot}>{strings.whoIsThis}</Pill>
+            <Pill spot={spot} labelKey={suggestionKey(spot)} at={places.at.get(suggestionKey(spot))}>
+              {strings.whoIsThis}
+            </Pill>
           </button>
         ))}
 
@@ -467,11 +529,35 @@ export function PhotoFaces({
   )
 }
 
-/** A name under a square: above it near the bottom of the photo, and kept from running off the sides. */
-function Pill({ spot, children }: { spot: PhotoSpot; children: ReactNode }) {
+/**
+ * A name by a square, where `at` puts it. Until it has been placed: under the square, above it near the
+ * bottom of the photo, and kept from running off the sides. With no room (`at` null), it is shown only
+ * while its face is pointed at.
+ */
+function Pill({
+  spot,
+  labelKey,
+  at,
+  children,
+}: {
+  spot: PhotoSpot
+  labelKey: string
+  at: Offset | undefined
+  children: ReactNode
+}) {
+  if (at)
+    return (
+      <span className="face-name" data-label={labelKey} style={{ left: at.left, top: at.top, translate: 'none' }}>
+        {children}
+      </span>
+    )
   const centre = spot.x + spot.w / 2
-  const place = [spot.y + spot.h > 0.86 && 'above', centre < 0.14 ? 'start' : centre > 0.86 && 'end'].filter(Boolean)
-  return <span className={['face-name', ...place].join(' ')}>{children}</span>
+  const place = [spot.y + spot.h > 0.86 && 'above', centre < 0.14 ? 'start' : centre > 0.86 && 'end', at === null && 'crowded']
+  return (
+    <span className={['face-name', ...place.filter(Boolean)].join(' ')} data-label={labelKey}>
+      {children}
+    </span>
+  )
 }
 
 /** Where the card goes: under the square, or above it. */

@@ -49,6 +49,37 @@ export function labelName(p: Pick<Person, 'name' | 'nickname'>): string {
   return `${first} ${last}`
 }
 
+/** The little words between names ("Maria da Silva"), which tell nobody apart. */
+const LINKS = new Set(['da', 'das', 'de', 'do', 'dos', 'e'])
+
+const middleNames = (p: Pick<Person, 'name'>) =>
+  words(p.name)
+    .slice(1, -1)
+    .filter((w) => !LINKS.has(fold(w)))
+
+/** The first (or preferred) name, the first `n` middle names and the last name. */
+const nameWith = (p: Pick<Person, 'name' | 'nickname'>, n: number) =>
+  [callName(p), ...middleNames(p).slice(0, n), words(p.name).at(-1)].join(' ')
+
+/**
+ * Short names for people seen together, as under the stars, by id. Two whose short names would be
+ * the same get their middle names too, one at a time, until they read differently.
+ */
+export function namesTogether(people: Pick<Person, 'id' | 'name' | 'nickname'>[]): Map<string, string> {
+  const short = people.map(labelName)
+  return new Map(
+    people.map((person, i) => {
+      const alike = people.filter((other, j) => other !== person && short[j] === short[i])
+      if (alike.length === 0) return [person.id, short[i]]
+      for (let n = 1; n <= middleNames(person).length; n++) {
+        const name = nameWith(person, n)
+        if (!alike.some((other) => nameWith(other, n) === name)) return [person.id, name]
+      }
+      return [person.id, person.name]
+    }),
+  )
+}
+
 /** "Maria da Silva" -> "MS": stands in for somebody's photo. */
 export function initialsOf(name: string): string {
   const all = words(name)
