@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   deletePerson,
   type DraftLinks,
+  editPhotos,
   type EditResult,
   linkRelative,
   type PhotoEdit,
@@ -11,6 +12,7 @@ import {
 import { buildGraph, type Graph } from '../data/graph'
 import type { Store } from '../data/store'
 import type { Person } from '../data/types'
+import { serial } from '../lib/serial'
 
 export type LoadStatus = 'loading' | 'failed' | 'ready'
 
@@ -35,12 +37,17 @@ export function useFamilyTree(store: Store, { pauseReloads }: { pauseReloads: bo
   const [hasLocalChanges, setHasLocalChanges] = useState(() => store.hasLocalChanges())
   /** Counts loads and changes: the answer to a load that has since been overtaken is out of date, and dropped. */
   const latest = useRef(0)
+  /** The people as last loaded or changed, ahead of the next render: changes made in a row build on each other. */
+  const current = useRef<Person[] | null>(null)
+  /** Changes to photos go one at a time, each from where the one before left the people. */
+  const [inTurn] = useState(serial)
 
   const reload = useCallback(() => {
     const request = ++latest.current
     store.load().then(
       (loaded) => {
         if (request !== latest.current) return
+        current.current = loaded
         setPeople(loaded)
         setFailed(false)
       },
@@ -70,6 +77,7 @@ export function useFamilyTree(store: Store, { pauseReloads }: { pauseReloads: bo
     await store.save(changed)
     if (removedId) await store.remove(removedId)
     latest.current++
+    current.current = next
     setPeople(next)
     setHasLocalChanges(store.hasLocalChanges())
   }
@@ -97,6 +105,12 @@ export function useFamilyTree(store: Store, { pauseReloads }: { pauseReloads: bo
       if (result) await apply(result)
     },
     remove: async (id: string) => apply(deletePerson(loadedPeople(), id), id),
+    /** Changes who is in a photo and where, or its caption, at once (the photo viewer has no Save button). */
+    editPhoto: (edit: PhotoEdit) =>
+      inTurn(async () => {
+        if (!current.current) throw new Error('The family tree has not been loaded yet')
+        await apply(editPhotos(current.current, [edit]))
+      }),
     discardLocalChanges: () => {
       store.discardLocalChanges()
       setHasLocalChanges(false)

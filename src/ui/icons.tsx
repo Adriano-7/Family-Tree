@@ -51,3 +51,11 @@ export const SearchIcon = () => (
     <path d="m13 13 3.5 3.5" />
   </Icon>
 )
+
+export const IdentifyIcon = () => (
+  <Icon>
+    <path d="M3.5 7V5.5a2 2 0 0 1 2-2H7M13 3.5h1.5a2 2 0 0 1 2 2V7M16.5 13v1.5a2 2 0 0 1-2 2H13M7 16.5H5.5a2 2 0 0 1-2-2V13" />
+    <circle cx="10" cy="8.4" r="2.1" />
+    <path d="M6.5 14c.7-1.5 2-2.3 3.5-2.3s2.8.8 3.5 2.3" />
+  </Icon>
+)

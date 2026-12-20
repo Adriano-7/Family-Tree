@@ -293,3 +293,44 @@ describe('normalizePerson', () => {
     expect(normalizePerson(stored)).toEqual({ ...emptyPerson(), id: 'a', name: 'Ana', born: '1950' })
   })
 })
+
+describe('where people are in a photo', () => {
+  const spot = (x: number) => ({ x, y: 0.2, w: 0.1, h: 0.15 })
+  const owned = (faces: Record<string, ReturnType<typeof spot>>, withIds = ['rui', 'eva']) => [
+    person('ana', { gallery: [{ src: 'a.webp', caption: '', width: 4, height: 3, with: withIds, faces }] }),
+    person('rui'),
+    person('eva'),
+  ]
+  const edit = (more: object) => ({ owner: 'ana', src: 'a.webp', caption: '', with: ['rui', 'eva'], ...more })
+
+  it('adds, moves and takes away squares, rounded', () => {
+    const added = editPhotos(owned({}), [edit({ faces: { ana: spot(0.123456789), rui: spot(0.5) } })])
+    expect(added.changed.map((p) => p.id)).toEqual(['ana'])
+    expect(added.people[0].gallery[0].faces).toEqual({ ana: { ...spot(0.1235) }, rui: spot(0.5) })
+    const moved = editPhotos(added.people, [edit({ faces: { ana: spot(0.2), rui: spot(0.5) } })])
+    expect(moved.people[0].gallery[0].faces!.ana.x).toBe(0.2)
+    const gone = editPhotos(moved.people, [edit({ faces: {} })])
+    expect(gone.people[0].gallery[0]).not.toHaveProperty('faces')
+  })
+
+  it('is no change when the same squares come back in another order', () => {
+    const start = owned({ rui: spot(0.5), ana: spot(0.1) })
+    expect(editPhotos(start, [edit({ faces: { ana: spot(0.1), rui: spot(0.5) } })]).changed).toEqual([])
+    // Left out, the squares stay as they were.
+    expect(editPhotos(start, [edit({})]).changed).toEqual([])
+  })
+
+  it('drops the square of somebody no longer in the photo', () => {
+    const { people } = editPhotos(owned({ ana: spot(0.1), rui: spot(0.5), eva: spot(0.7) }), [edit({ with: ['eva'] })])
+    expect(people[0].gallery[0]).toMatchObject({ with: ['eva'], faces: { ana: spot(0.1), eva: spot(0.7) } })
+    // Saving a person keeps only the squares of people in each photo.
+    const saved = savePerson(people, { ...people[0], gallery: [{ ...people[0].gallery[0], faces: { zé: spot(0.3) } }] })
+    expect(saved.people.find((p) => p.id === 'ana')!.gallery[0]).not.toHaveProperty('faces')
+  })
+
+  it('forgets where somebody deleted was', () => {
+    const { people, changed } = deletePerson(owned({ ana: spot(0.1), rui: spot(0.5) }), 'rui')
+    expect(people[0].gallery[0]).toMatchObject({ with: ['eva'], faces: { ana: spot(0.1) } })
+    expect(changed.map((p) => p.id)).toEqual(['ana'])
+  })
+})

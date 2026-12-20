@@ -1,5 +1,5 @@
 import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
-import { linkCandidates, type Relative } from '../data/edit'
+import { linkCandidates, type PhotoEdit, type Relative } from '../data/edit'
 import { type Graph, parentsOf, partnershipEnd, siblings } from '../data/graph'
 import { photosOf } from '../data/photos'
 import type { Person } from '../data/types'
@@ -30,6 +30,8 @@ interface Props {
   onShowFamily: () => void
   /** Starts choosing a second person, to see how the two are related. */
   onRelate: () => void
+  /** Saves who is in a photo and where, straight from the photo viewer. */
+  onEditPhoto: (edit: PhotoEdit) => Promise<void>
 }
 
 /** Everything about one person: dates, story, photos, relatives, and ways to change them. */
@@ -45,6 +47,7 @@ export function PersonPanel({
   onShowLine,
   onShowFamily,
   onRelate,
+  onEditPhoto,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
   const id = person.id
@@ -115,12 +118,8 @@ export function PersonPanel({
           </button>
         </div>
         {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
-        {photos.length > 0 && (
-          <section>
-            <h3>{strings.photos}</h3>
-            <Gallery key={id} images={photos} nameOf={(other) => graph.byId.get(other)?.name ?? ''} />
-          </section>
-        )}
+        {/* Always there, so a photo stays open when its last person is taken out of it. Starts afresh for each person. */}
+        <Gallery key={`photos:${id}`} images={photos} graph={graph} onEditPhoto={onEditPhoto} />
         <Relatives graph={graph} title={strings.parents} ids={person.parents} />
         <Relatives
           graph={graph}

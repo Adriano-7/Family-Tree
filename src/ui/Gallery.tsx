@@ -1,14 +1,51 @@
-import { useEffect, useRef, useState } from 'react'
-import { type PersonPhoto, peopleIn } from '../data/photos'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { PhotoEdit } from '../data/edit'
+import type { Graph } from '../data/graph'
+import type { PersonPhoto, PhotoPeople } from '../data/photos'
 import { personHref } from './address'
+import { errorMessage } from './errors'
 import { asset } from './format'
+import { IdentifyIcon } from './icons'
+import { PhotoFaces } from './photo/PhotoFaces'
+import { closeRelatives } from './photo/suggest'
 import { preload } from './preload'
 import { strings } from './strings'
 
-export function Gallery({ images, nameOf }: { images: PersonPhoto[]; nameOf: (id: string) => string }) {
-  const [index, setIndex] = useState<number | null>(null)
+const keyOf = (photo: PersonPhoto) => `${photo.owner}:${photo.src}`
+const peopleOf = (photo: PersonPhoto): PhotoPeople => ({ with: photo.with ?? [], faces: photo.faces ?? {} })
+
+/** How long "Desfazer" is offered after somebody is taken out of a photo. */
+const UNDO_FOR = 6000
+
+interface Props {
+  images: PersonPhoto[]
+  graph: Graph
+  /** Saves who is in a photo and where. Without it the photos can only be looked at. */
+  onEditPhoto?: (edit: PhotoEdit) => Promise<void>
+}
+
+/** The grid of a person's photos, and the viewer they open in, where the people in them can be named. */
+export function Gallery({ images, graph, onEditPhoto }: Props) {
+  /**
+   * The open photo, followed by its owner and address rather than its place: naming somebody in it
+   * can take it out of this person's photos, and it stays on show until the viewer moves on.
+   */
+  const [open, setOpen] = useState<{ key: string; photo: PersonPhoto; index: number } | null>(null)
+  const index = open ? images.findIndex((img) => keyOf(img) === open.key) : -1
+  if (open && index >= 0 && (images[index] !== open.photo || index !== open.index))
+    setOpen({ key: open.key, photo: images[index], index })
+  const current = open ? (index >= 0 ? images[index] : open.photo) : null
+
+  const [tagging, setTagging] = useState(false)
+  /** Changes on their way to the store, shown already. */
+  const [pending, setPending] = useState<ReadonlyMap<string, PhotoPeople>>(new Map())
+  const [error, setError] = useState('')
+  const [undo, setUndo] = useState<{ photo: PersonPhoto; before: PhotoPeople; name: string } | null>(null)
+  /** The pointer is on the offer to undo: it stays while it is read. */
+  const [keepUndo, setKeepUndo] = useState(false)
+  /** Somebody whose name under the photo is pointed at: their face is picked out. */
+  const [highlight, setHighlight] = useState<string | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
-  const current = index === null ? null : images[index]
 
   useEffect(() => {
     const d = dialog.current
@@ -17,61 +54,183 @@ export function Gallery({ images, nameOf }: { images: PersonPhoto[]; nameOf: (id
     if (!current && d.open) d.close()
   }, [current])
 
-  const step = (by: number) => setIndex((i) => (i === null ? i : (i + by + images.length) % images.length))
+  // While the viewer is open, Escape is for it, even when the keyboard's place fell out of it (with a
+  // button that went away, such as Concluído): one step back, never the person panel behind.
+  const isOpen = current !== null
+  useEffect(() => {
+    if (!isOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || dialog.current?.contains(e.target as Node)) return
+      e.preventDefault()
+      e.stopPropagation()
+      if (tagging) setTagging(false)
+      else dialog.current?.close()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [isOpen, tagging])
+
+  useEffect(() => {
+    if (!undo || keepUndo) return
+    const timer = setTimeout(() => setUndo(null), UNDO_FOR)
+    return () => clearTimeout(timer)
+  }, [undo, keepUndo])
 
   // With a photo open, the ones on either side are fetched, so the arrows show them at once.
   useEffect(() => {
-    if (index === null || images.length < 2) return
+    if (index < 0 || images.length < 2) return
     preload(images[(index + 1) % images.length].src)
     preload(images[(index - 1 + images.length) % images.length].src)
   }, [index, images])
 
+  const owner = current?.owner
+  const relatives = useMemo(() => (owner ? closeRelatives(graph, owner) : []), [graph, owner])
+
+  const openAt = (i: number) => {
+    setOpen({ key: keyOf(images[i]), photo: images[i], index: i })
+    setHighlight(null)
+    setError('')
+  }
+  const close = () => {
+    setOpen(null)
+    setTagging(false)
+    setUndo(null)
+    setError('')
+  }
+  const step = (by: number) => {
+    if (!open || !images.length) return
+    // When the open photo has left the list, the one that took its place comes next.
+    const from = index >= 0 ? index : by > 0 ? open.index - 1 : open.index
+    openAt((((from + by) % images.length) + images.length) % images.length)
+  }
+
+  const shown = (photo: PersonPhoto) => pending.get(keyOf(photo)) ?? peopleOf(photo)
+
+  const change = async (photo: PersonPhoto, next: PhotoPeople, removed?: string) => {
+    if (!onEditPhoto) return
+    const key = keyOf(photo)
+    const before = shown(photo)
+    setPending((map) => new Map(map).set(key, next))
+    setError('')
+    setUndo(removed ? { photo, before, name: graph.byId.get(removed)?.name ?? '' } : null)
+    try {
+      await onEditPhoto({ owner: photo.owner, src: photo.src, caption: photo.caption, with: next.with, faces: next.faces })
+      // A photo that left this person's photos stays on screen from its copy: the copy learns the change too.
+      setOpen((o) => (o?.key === key ? { ...o, photo: { ...o.photo, with: next.with, faces: next.faces } } : o))
+    } catch (e) {
+      setError(errorMessage(e))
+      setUndo(null)
+    } finally {
+      // Saved (or not): the photo itself shows how it is now, unless a later change is still on its way.
+      setPending((map) => {
+        if (map.get(key) !== next) return map
+        const rest = new Map(map)
+        rest.delete(key)
+        return rest
+      })
+    }
+  }
+
+  const people = current ? shown(current) : null
+  const inPhoto = current && people ? [current.owner, ...people.with.filter((x) => x !== current.owner)] : []
+  const nameOf = (id: string) => graph.byId.get(id)?.name ?? ''
+
   return (
     <>
-      <ul className="gallery">
-        {images.map((img, i) => (
-          <li key={`${img.owner}:${img.src}`}>
-            <button
-              type="button"
-              onClick={() => setIndex(i)}
-              // About to be opened: the whole photo is fetched meanwhile (the grid shows its small copy).
-              onPointerEnter={() => preload(img.src)}
-              onFocus={() => preload(img.src)}
-              aria-label={`${strings.openPhoto}: ${img.caption || i + 1}`}
-            >
-              <img src={asset(img.thumb ?? img.src)} alt={img.caption} width={img.width} height={img.height} loading="lazy" />
-            </button>
-            {img.caption && <p>{img.caption}</p>}
-          </li>
-        ))}
-      </ul>
+      {images.length > 0 && (
+        <section>
+          <h3>{strings.photos}</h3>
+          <ul className="gallery">
+            {images.map((img, i) => (
+              <li key={keyOf(img)}>
+                <button
+                  type="button"
+                  onClick={() => openAt(i)}
+                  // About to be opened: the whole photo is fetched meanwhile (the grid shows its small copy).
+                  onPointerEnter={() => preload(img.src)}
+                  onFocus={() => preload(img.src)}
+                  aria-label={`${strings.openPhoto}: ${img.caption || i + 1}`}
+                >
+                  <img src={asset(img.thumb ?? img.src)} alt={img.caption} width={img.width} height={img.height} loading="lazy" />
+                </button>
+                {img.caption && <p>{img.caption}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <dialog
         ref={dialog}
         className="lightbox"
-        onClose={() => setIndex(null)}
-        // A click on the dark space around the photo closes it.
-        onClick={(e) => (e.target === e.currentTarget || (e.target as Element).tagName === 'FIGURE') && setIndex(null)}
+        onClose={close}
+        onCancel={(e) => {
+          // Escape while naming people only leaves the naming: the photo stays open.
+          if (!tagging) return
+          e.preventDefault()
+          setTagging(false)
+        }}
+        // A click on the dark space around the photo closes it (not while naming: it was aimed at a face).
+        onClick={(e) => {
+          const target = e.target as Element
+          const around = e.target === e.currentTarget || target.tagName === 'FIGURE' || target.classList.contains('photo-stage')
+          if (around && !tagging) close()
+        }}
         onKeyDown={(e) => {
-          // Keep Escape from also closing the person panel behind the photo.
-          if (e.key === 'Escape') e.stopPropagation()
+          if (e.key === 'Escape') {
+            // Keep Escape from also closing the person panel behind the photo.
+            e.stopPropagation()
+            if (tagging) {
+              e.preventDefault()
+              setTagging(false)
+            }
+            return
+          }
+          if (e.target instanceof HTMLInputElement) return
           if (e.key === 'ArrowRight') step(1)
           if (e.key === 'ArrowLeft') step(-1)
         }}
       >
-        {current && (
+        {current && people && (
           <figure>
-            <img src={asset(current.src)} alt={current.caption} width={current.width} height={current.height} />
-            {peopleIn(current).length > 1 && (
+            <PhotoFaces
+              key={keyOf(current)}
+              src={asset(current.src)}
+              placeholder={current.thumb ? asset(current.thumb) : undefined}
+              width={current.width}
+              height={current.height}
+              alt={current.caption}
+              owner={current.owner}
+              value={people}
+              everyone={graph.people}
+              relatives={relatives}
+              tagging={tagging}
+              highlight={highlight}
+              onChange={(next, removed) => void change(current, next, removed)}
+              onOpen={close}
+            />
+            {inPhoto.length > 1 && (
               <p className="in-photo">
                 {strings.inPhoto}:{' '}
-                {peopleIn(current).map((id, i) => (
+                {inPhoto.map((id, i) => (
                   <span key={id}>
                     {i > 0 && ', '}
-                    <a href={personHref(id)} onClick={() => setIndex(null)}>
+                    <a
+                      href={personHref(id)}
+                      onClick={close}
+                      onPointerEnter={() => setHighlight(id)}
+                      onPointerLeave={() => setHighlight(null)}
+                      onFocus={() => setHighlight(id)}
+                      onBlur={() => setHighlight(null)}
+                    >
                       {nameOf(id)}
                     </a>
                   </span>
                 ))}
+              </p>
+            )}
+            {error && (
+              <p className="photo-error" role="alert">
+                {error}
               </p>
             )}
             <figcaption>
@@ -80,16 +239,49 @@ export function Gallery({ images, nameOf }: { images: PersonPhoto[]; nameOf: (id
                   ‹
                 </button>
               )}
-              <span>{current.caption}</span>
+              <span className={tagging ? 'tag-help' : undefined}>{tagging ? strings.tagHelp : current.caption}</span>
               {images.length > 1 && (
                 <button type="button" onClick={() => step(1)} aria-label={strings.nextPhoto}>
                   ›
                 </button>
               )}
-              <button type="button" className="text" onClick={() => setIndex(null)}>
-                {strings.close}
-              </button>
+              {onEditPhoto &&
+                (tagging ? (
+                  <button type="button" className="primary" onClick={() => setTagging(false)}>
+                    {strings.done}
+                  </button>
+                ) : (
+                  <button type="button" className="identify" title={strings.identifyHelp} onClick={() => setTagging(true)}>
+                    <IdentifyIcon />
+                    {strings.identify}
+                  </button>
+                ))}
+              {!tagging && (
+                <button type="button" className="text" onClick={close}>
+                  {strings.close}
+                </button>
+              )}
             </figcaption>
+            {undo && (
+              <div
+                className="undo-toast"
+                role="status"
+                onPointerEnter={() => setKeepUndo(true)}
+                onPointerLeave={() => setKeepUndo(false)}
+              >
+                <span>{strings.leftPhoto(undo.name)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setUndo(null)
+                    setKeepUndo(false)
+                    void change(undo.photo, undo.before)
+                  }}
+                >
+                  {strings.undo}
+                </button>
+              </div>
+            )}
           </figure>
         )}
       </dialog>

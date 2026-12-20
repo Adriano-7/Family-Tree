@@ -178,6 +178,7 @@ export default function App() {
               view.startRelating(selected.id)
               select(null)
             }}
+            onEditPhoto={tree.editPhoto}
           />
         )
       )}

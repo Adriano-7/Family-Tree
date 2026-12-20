@@ -70,6 +70,28 @@ export const strings = {
   previousPhoto: 'Fotografia anterior',
   nextPhoto: 'Fotografia seguinte',
   inPhoto: 'Na fotografia',
+
+  // Who is where in a photo
+  identify: 'Identificar',
+  identifyHelp: 'Marcar quem é quem nesta fotografia',
+  identifyPeople: 'Identificar pessoas',
+  tagHelp: 'Toque num rosto para dizer quem é',
+  done: 'Concluído',
+  whoIsThis: 'Quem é?',
+  whoIsThisLabel: 'Escreva o nome de quem está aqui',
+  suggestions: 'Sugestões',
+  changePerson: 'Afinal é outra pessoa…',
+  findingFaces: 'A procurar rostos…',
+  removeFromPhoto: 'Não está nesta fotografia',
+  removeSquare: 'Remover o quadrado',
+  leftPhoto: (name: string) => `${name} saiu desta fotografia`,
+  undo: 'Desfazer',
+  peopleTagged: (n: number) => (n === 1 ? '1 pessoa identificada' : `${n} pessoas identificadas`),
+  faceOf: (name: string) => `${name}: mudar ou mover`,
+  newFace: 'Rosto novo',
+  faceKeys:
+    'Arraste para mover e puxe os cantos para mudar o tamanho. Com o teclado: setas para mover, + e − para o tamanho, ou escreva um nome.',
+  thisPerson: 'Esta pessoa',
   edit: 'Editar',
   addRelative: {
     child: 'Adicionar um filho',

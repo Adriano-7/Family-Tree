@@ -2,10 +2,16 @@
 import type { PhotoEdit } from '../../data/edit'
 import { type Graph, pairKey } from '../../data/graph'
 import { tidyFamilyNames } from '../../data/person'
-import { photosOf } from '../../data/photos'
+import { type Faces, facesOnly, type PhotoPeople, photosOf } from '../../data/photos'
 import type { ImageKind } from '../../data/store'
 import type { GalleryImage, Person } from '../../data/types'
 import { asset } from '../format'
+
+/** The person being edited, among the people in their own photos: a new person has no id until saved. */
+export const SELF = '@self'
+
+const renameFace = (faces: Faces | undefined, from: string, to: string): Faces =>
+  Object.fromEntries(Object.entries(faces ?? {}).map(([id, spot]) => [id === from ? to : id, spot]))
 
 /** A picture waiting to be uploaded, or the address it was stored at. Once uploaded it is not uploaded again. */
 export type PendingImage = Blob | string
@@ -18,11 +24,15 @@ export interface OwnPhoto {
   thumb: PendingImage | null
   /** Where to show it from in the form. */
   preview: string
+  /** Where to show it from at its full size, to name the people in it. */
+  view: string
   caption: string
   width: number
   height: number
   /** Other people who appear in it. */
   with: string[]
+  /** Where some of the people in it are; the person being edited is `SELF`. */
+  faces: Faces
 }
 
 /** A photo somebody else keeps that this person appears in: its caption and the people in it can be changed here too. */
@@ -32,11 +42,40 @@ export interface SharedPhoto {
   /** Its small copy, when it has one. */
   thumb?: string
   caption: string
+  width: number
+  height: number
   /** Everybody else in it, besides its owner and this person. */
   with: string[]
   /** Whether this person is still in it. */
   present: boolean
+  /** Where some of the people in it are, by id (this person's own). */
+  faces: Faces
 }
+
+/** Changes who else is in one of the person's own photos: whoever is taken out loses their square too. */
+export const tagOwn = (photo: OwnPhoto, ids: string[]): Partial<OwnPhoto> => ({
+  with: ids,
+  faces: facesOnly(photo.faces, [SELF, ...ids]),
+})
+
+/** The same for a photo somebody else keeps; its owner keeps their square, and so does this person while in it. */
+export const tagShared = (photo: SharedPhoto, ids: string[], self: string): Partial<SharedPhoto> => ({
+  with: ids,
+  faces: facesOnly(photo.faces, [photo.owner, ...(photo.present ? [self] : []), ...ids]),
+})
+
+/** A shared photo as the face tagger sees it: everybody in it besides its owner, this person too while they are in it. */
+export const sharedPeople = (photo: SharedPhoto, self: string): PhotoPeople => ({
+  with: photo.present ? [...photo.with, self] : photo.with,
+  faces: photo.faces,
+})
+
+/** And back: taking this person's square away takes them out of it, naming them puts them back. */
+export const fromSharedPeople = (people: PhotoPeople, self: string): Partial<SharedPhoto> => ({
+  with: people.with.filter((id) => id !== self),
+  present: people.with.includes(self),
+  faces: people.faces,
+})
 
 export type PortraitChange =
   { kind: 'keep' } | { kind: 'remove' } | { kind: 'new'; thumb: PendingImage; full: PendingImage; preview: string }
@@ -96,10 +135,12 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
       image: g.src,
       thumb: g.thumb ?? null,
       preview: asset(g.thumb ?? g.src),
+      view: asset(g.src),
       caption: g.caption,
       width: g.width,
       height: g.height,
       with: g.with ?? [],
+      faces: renameFace(g.faces, person.id, SELF),
     })),
     shared: isNew
       ? []
@@ -110,8 +151,11 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
             src: photo.src,
             ...(photo.thumb ? { thumb: photo.thumb } : {}),
             caption: photo.caption,
+            width: photo.width,
+            height: photo.height,
             with: (photo.with ?? []).filter((id) => id !== person.id && id !== photo.owner),
             present: true,
+            faces: photo.faces ?? {},
           })),
   }
 }
@@ -133,7 +177,8 @@ export function formToPerson(form: PersonForm, id: string, pictures: Pictures): 
     families: tidyFamilyNames([...form.families, form.familyDraft]),
     thumb: pictures.thumb,
     portrait: pictures.portrait,
-    gallery: pictures.gallery,
+    // The person's own squares get their id, which a new person only has now.
+    gallery: pictures.gallery.map((g) => (g.faces ? { ...g, faces: renameFace(g.faces, SELF, id) } : g)),
     bio: form.bio.trim(),
   }
 }
@@ -145,6 +190,7 @@ export function photoEditsOf(form: PersonForm, id: string): PhotoEdit[] {
     src: photo.src,
     caption: photo.caption,
     with: photo.present ? [...photo.with, id] : photo.with,
+    faces: photo.faces,
   }))
 }
 
@@ -190,6 +236,7 @@ export async function uploadPictures(
         width: photo.width,
         height: photo.height,
         ...(photo.with.length ? { with: photo.with } : {}),
+        ...(Object.keys(photo.faces).length ? { faces: photo.faces } : {}),
       })),
     },
   }

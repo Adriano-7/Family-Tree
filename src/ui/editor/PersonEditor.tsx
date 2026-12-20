@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { checkPerson, type PhotoEdit } from '../../data/edit'
 import { type Graph, lineage } from '../../data/graph'
 import { IMAGE_SIZES, needsSmallCopy, prepareImage } from '../../data/images'
-import { newPersonId } from '../../data/person'
+import { emptyPerson, newPersonId } from '../../data/person'
 import type { Store } from '../../data/store'
 import type { Person } from '../../data/types'
 import { errorMessage } from '../errors'
 import { asset } from '../format'
 import { useEscapeKey, usePreviewUrls } from '../hooks'
 import { PeoplePicker } from '../PeoplePicker'
+import { closeRelatives } from '../photo/suggest'
 import { strings } from '../strings'
 import { DeleteSection } from './DeleteSection'
 import { FamiliesField } from './FamiliesField'
@@ -21,6 +22,7 @@ import {
   type PersonForm,
   photoEditsOf,
   photoKey,
+  SELF,
   uploadPictures,
 } from './form'
 import { PhotoList } from './PhotoList'
@@ -107,10 +109,12 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
         image: blob,
         thumb: small,
         preview: preview(small ?? blob),
+        view: preview(blob),
         caption: '',
         width,
         height,
         with: [],
+        faces: {},
       }))
       update((current) => ({ photos: [...current.photos, ...added] }))
     } catch (e) {
@@ -129,6 +133,21 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
   const { portrait } = form
   const portraitSrc =
     portrait.kind === 'new' ? portrait.preview : portrait.kind === 'remove' || !person.portrait ? null : asset(person.portrait)
+
+  // The person, as the form describes them now, for naming them in photos.
+  const self = useMemo(
+    () => ({
+      ...emptyPerson(),
+      id: SELF,
+      name: form.name.trim() || strings.thisPerson,
+      born: form.born.trim() || null,
+      died: form.died.trim() || null,
+      thumb: portrait.kind === 'new' ? portrait.preview : portrait.kind === 'remove' ? null : person.thumb,
+    }),
+    [form.name, form.born, form.died, portrait, person.thumb],
+  )
+  const relativesOf = (owner: string) =>
+    owner !== SELF ? closeRelatives(graph, owner) : isNew ? [...form.partners, ...form.parents] : closeRelatives(graph, person.id)
 
   return (
     <aside className="panel editor" aria-labelledby="editor-title">
@@ -226,6 +245,9 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
           photos={form.photos}
           shared={form.shared}
           candidates={others}
+          self={self}
+          selfId={person.id}
+          relativesOf={relativesOf}
           onPhotos={(change) => update((current) => ({ photos: change(current.photos) }))}
           onShared={(change) => update((current) => ({ shared: change(current.shared) }))}
           onAdd={(files) => void addPhotos(files)}

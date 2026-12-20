@@ -1,3 +1,11 @@
+/** Where somebody is in a photo: a square around their face, in fractions (0–1) of the photo's width and height, so it fits every copy of the photo. */
+export interface PhotoSpot {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
 export interface GalleryImage {
   src: string
   /** A small copy for the grid of photos; older photos have none, and show `src` there too. */
@@ -7,6 +15,8 @@ export interface GalleryImage {
   height: number
   /** Other people who appear in it: it shows in their photos too, without uploading it again. */
   with?: string[]
+  /** Where some of the people in it are, by id: whose gallery it is in, or one of `with`. */
+  faces?: Record<string, PhotoSpot>
 }
 
 export interface Person {

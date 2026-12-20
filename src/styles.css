@@ -1118,10 +1118,35 @@ button:disabled {
 }
 
 .photo-list img {
+  display: block;
   width: 4.5rem;
   height: 3.4rem;
   border-radius: 2px;
   object-fit: cover;
+}
+
+.photo-thumb {
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: none;
+}
+
+.photo-identify {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  margin-top: 0.5rem;
+  color: var(--haze);
+  font-size: 0.8rem;
+}
+
+.photo-identify button.quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
 }
 
 .photo-with {
@@ -1201,17 +1226,6 @@ button:disabled {
   margin: 0;
 }
 
-.lightbox img {
-  display: block;
-  flex: 0 1 auto;
-  min-height: 0;
-  max-width: 100%;
-  max-height: 100%;
-  width: auto;
-  height: auto;
-  object-fit: contain;
-}
-
 .lightbox figcaption {
   flex: none;
   display: flex;
@@ -1221,7 +1235,7 @@ button:disabled {
   margin-top: 0.8rem;
 }
 
-.lightbox button {
+.lightbox figcaption button {
   min-width: 2.4rem;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--line);
@@ -1229,8 +1243,563 @@ button:disabled {
   background: none;
 }
 
-.lightbox button:hover {
+.lightbox figcaption button:hover {
   border-color: var(--paper);
+}
+
+.lightbox figcaption button.primary {
+  border-color: var(--paper);
+  background: var(--paper);
+  color: #000;
+}
+
+.lightbox figcaption .identify {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.lightbox .tag-help {
+  color: var(--haze);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.lightbox .photo-error {
+  flex: none;
+  margin-top: 0.6rem;
+  color: #ffb3a4;
+  font-size: 0.88rem;
+  text-align: center;
+}
+
+/* ---- the people in a photo ----------------------------------------------- */
+
+/* The photo takes the room the names and buttons leave. Its frame is exactly the photo's size
+   (worked out in PhotoFaces), so the squares are placed in fractions of it. */
+.photo-stage {
+  flex: 1 1 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+}
+
+.photo-frame {
+  position: relative;
+  max-width: 100%;
+  max-height: 100%;
+  /* The small copy from the grid, until the photo itself arrives. */
+  background: var(--thumb) center / cover no-repeat;
+  user-select: none;
+  /* Moving up out of the way of the card, on a phone. */
+  transition: top 0.32s cubic-bezier(0.2, 0.8, 0.2, 1);
+  -webkit-touch-callout: none;
+}
+
+.photo-frame:focus {
+  outline: none;
+}
+
+.photo-frame > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.photo-frame.tagging > img {
+  cursor: crosshair;
+}
+
+/* A square around a face: a white line with a dark halo, so it shows on a bright sky and a dark
+   coat alike. Out of sight until the pointer is over the photo. */
+.face {
+  position: absolute;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 22%;
+  background: none;
+  color: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 255 255 / 0.88),
+    0 0 0 1px rgb(0 0 0 / 0.22),
+    0 2px 14px rgb(0 0 0 / 0.3);
+  opacity: 0;
+  text-decoration: none;
+  transition:
+    opacity 0.18s ease-out,
+    box-shadow 0.18s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.photo-frame:hover .face,
+.photo-frame.show-all .face,
+.photo-frame.tagging .face,
+.face.lit,
+.face:focus-visible {
+  opacity: 1;
+}
+
+.face:focus-visible {
+  outline-offset: 4px;
+}
+
+/* One face picked out: the others step back. */
+.photo-frame.has-lit:hover .face:not(.lit),
+.photo-frame.has-lit.show-all .face:not(.lit) {
+  opacity: 0.35;
+}
+
+.photo-frame.tagging.has-lit .face:not(.active) {
+  opacity: 0.5;
+}
+
+/* The name under a square, on a pane of frosted glass. */
+.face-name {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0.22rem 0.7rem;
+  border: 0.5px solid rgb(255 255 255 / 0.2);
+  border-radius: 999px;
+  background: rgb(28 28 30 / 0.55);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  color: #fff;
+  font: 500 0.8rem/1.3 var(--text);
+  letter-spacing: 0.005em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+
+.face-name.above {
+  top: auto;
+  bottom: calc(100% + 7px);
+}
+
+.face-name.start {
+  left: 0;
+  translate: none;
+}
+
+.face-name.end {
+  left: auto;
+  right: 0;
+  translate: none;
+}
+
+/* Everything but one face, dimmed. */
+.spotlight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  animation: fade-in 0.2s ease-out;
+}
+
+.spotlight span {
+  position: absolute;
+  border-radius: 22%;
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.45);
+  transition:
+    left 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    top 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* While a square is dragged, the light follows it at once. */
+.photo-frame.tagging .spotlight span {
+  box-shadow: 0 0 0 100vmax rgb(0 0 0 / 0.3);
+  transition: none;
+}
+
+/* A face found in the photo, still to be named: they come in one after another. */
+.face.suggested {
+  border: 1.5px dashed rgb(255 255 255 / 0.85);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+  animation: face-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+}
+
+.face.suggested:hover {
+  border-style: solid;
+  background: rgb(255 255 255 / 0.06);
+}
+
+.face.suggested .face-name {
+  color: rgb(255 255 255 / 0.92);
+}
+
+.photo-frame.tagging button.face:not(.suggested) {
+  cursor: pointer;
+}
+
+/* The square being named or moved: drag it, or pull a corner. */
+.face.active {
+  z-index: 2;
+  opacity: 1;
+  box-shadow:
+    inset 0 0 0 2px #fff,
+    0 0 0 1px rgb(0 0 0 / 0.3),
+    0 6px 24px rgb(0 0 0 / 0.45);
+  cursor: move;
+  touch-action: none;
+}
+
+.handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  translate: -50% -50%;
+  touch-action: none;
+}
+
+.handle::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.handle.nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+
+.handle.ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+
+.handle.sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+
+.handle.se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    width: 40px;
+    height: 40px;
+  }
+
+  .handle::after {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+/* Just named: the square settles with a little pulse. */
+.face.named {
+  animation: face-settle 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes face-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@keyframes face-settle {
+  40% {
+    scale: 1.06;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* "Quem é?": a card under the square (above it when the square is low in the photo). */
+.who-is-this {
+  position: absolute;
+  z-index: 3;
+  left: clamp(min(9.5rem, 50%), calc(var(--at-x) * 100%), max(100% - 9.5rem, 50%));
+  top: calc(var(--at-y) * 100% + 12px);
+  width: 19rem;
+  max-height: var(--room, none);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.45rem;
+  border: 0.5px solid rgb(255 255 255 / 0.16);
+  border-radius: 14px;
+  background: rgb(28 28 30 / 0.78);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  box-shadow:
+    0 16px 48px rgb(0 0 0 / 0.55),
+    0 2px 8px rgb(0 0 0 / 0.3);
+  color: var(--paper);
+  font-size: 0.92rem;
+  cursor: default;
+  user-select: text;
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  animation: card-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.who-is-this.above {
+  top: auto;
+  bottom: calc((1 - var(--at-y)) * 100% + 12px);
+  transform-origin: 50% 100%;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.who-is-this input {
+  width: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.09);
+  color: var(--paper);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.who-is-this input::placeholder {
+  color: var(--haze);
+}
+
+.who-is-this input:focus {
+  outline: none;
+  background: rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+}
+
+.who-label {
+  padding: 0.6rem 0.6rem 0.2rem;
+  color: var(--haze);
+  font-size: 0.74rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.who-is-this ul {
+  max-height: min(16rem, 38vh);
+  margin-top: 0.25rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.who-is-this li {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.who-is-this li[aria-selected='true'] {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.who-is-this .who {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.who-is-this .who small {
+  display: block;
+  color: var(--haze);
+  font-size: 0.78rem;
+}
+
+.who-is-this .years,
+.who-is-this .none {
+  color: var(--haze);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.who-is-this .none {
+  cursor: default;
+}
+
+.who-current {
+  --avatar: 2.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.35rem 0.45rem 0.6rem;
+  font-weight: 600;
+}
+
+.who-current small {
+  display: block;
+  color: var(--haze);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+.who-remove {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #ff9a87;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.who-remove:hover {
+  background: rgb(255 120 100 / 0.1);
+}
+
+/* On a phone the card is a sheet along the bottom of the screen, with the photo above it. */
+@media (max-width: 599px) {
+  /* A small photo has no room for a "Quem é?" on every face: the dashed squares and the line under
+     the photo already ask it. */
+  .face.suggested .face-name {
+    display: none;
+  }
+
+  .who-is-this,
+  .who-is-this.above {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+    max-height: 75dvh;
+    padding: 0.5rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+    border-width: 0.5px 0 0;
+    border-radius: 18px 18px 0 0;
+    translate: none;
+    animation: sheet-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  .who-is-this::before {
+    content: '';
+    display: block;
+    width: 2.25rem;
+    height: 5px;
+    margin: 0 auto 0.6rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.25);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+
+/* While the faces are looked for. Shown only if it takes a moment, so it does not flash. */
+.finding-faces {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.85rem 0.35rem 0.65rem;
+  border: 0.5px solid rgb(255 255 255 / 0.18);
+  border-radius: 999px;
+  background: rgb(28 28 30 / 0.6);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  translate: -50% 0;
+  animation: fade-in 0.3s ease-out 0.2s both;
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgb(255 255 255 / 0.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+/* "Maria saiu desta fotografia · Desfazer", for a few seconds. */
+.undo-toast {
+  position: fixed;
+  bottom: 5rem;
+  left: 50%;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.45rem 0.5rem 0.45rem 1.1rem;
+  border: 0.5px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  background: rgb(28 28 30 / 0.82);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 10px 34px rgb(0 0 0 / 0.5);
+  font-size: 0.9rem;
+  white-space: nowrap;
+  translate: -50% 0;
+  animation: toast-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.undo-toast button {
+  padding: 0.3rem 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.12);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.undo-toast button:hover {
+  background: rgb(255 255 255 / 0.2);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    translate: -50% 12px;
+  }
 }
 
 /* ---- small screens and motion ------------------------------------------ */
@@ -1272,6 +1841,25 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) {
   .panel {
     animation: none;
+  }
+
+  /* Things still fade in and out, without moving or growing. */
+  .face,
+  .face.suggested,
+  .who-is-this,
+  .who-is-this.above,
+  .undo-toast {
+    animation-name: fade-in;
+  }
+
+  .face.named,
+  .spinner {
+    animation: none;
+  }
+
+  .spotlight span,
+  .photo-frame {
+    transition: none;
   }
 
   .dock {

@@ -5,7 +5,8 @@
 import { TreeError } from './errors'
 import { buildGraph, findAncestorLoop, type Graph, lineage, pairKey, parentsOf, siblings } from './graph'
 import { DATE_PATTERN, emptyPerson, tidyFamilyNames } from './person'
-import type { Person } from './types'
+import { type Faces, keepFaces, sameFaces } from './photos'
+import type { GalleryImage, Person } from './types'
 
 export interface EditResult {
   /** Everybody, after the change. */
@@ -19,6 +20,13 @@ export type Relative = 'child' | 'partner' | 'parent' | 'sibling' | 'godparent' 
 /** The ids without repeats and without the person's own. */
 const others = (ids: readonly string[], self: string) => [...new Set(ids)].filter((id) => id !== self)
 
+/** A photo with these people in it besides its owner, and only their squares (and the owner's). */
+function withPeople(photo: GalleryImage, owner: string, tagged: string[], faces: Faces | undefined): GalleryImage {
+  const { with: _, faces: __, ...rest } = photo
+  const kept = keepFaces(faces, (id) => id === owner || tagged.includes(id))
+  return { ...rest, with: tagged, ...(kept ? { faces: kept } : {}) }
+}
+
 /** Trims the text and drops repeated links and links of a person to themselves. */
 function tidy(person: Person): Person {
   return {
@@ -31,7 +39,7 @@ function tidy(person: Person): Person {
     separated: others(person.separated, person.id).filter((s) => person.spouses.includes(s)),
     godparents: others(person.godparents, person.id),
     families: tidyFamilyNames(person.families),
-    gallery: person.gallery.map((g) => ({ ...g, with: others(g.with ?? [], person.id) })),
+    gallery: person.gallery.map((g) => withPeople(g, person.id, others(g.with ?? [], person.id), g.faces)),
   }
 }
 
@@ -78,7 +86,7 @@ export function deletePerson(people: Person[], id: string): EditResult {
   const next = people
     .filter((p) => p.id !== id)
     .map((other) => {
-      const inPhotos = other.gallery.some((g) => g.with?.includes(id))
+      const inPhotos = other.gallery.some((g) => g.with?.includes(id) || (g.faces && id in g.faces))
       const linked = [other.parents, other.spouses, other.separated, other.godparents].some((ids) => ids.includes(id))
       if (!linked && !inPhotos) return other
       const without = (ids: string[]) => ids.filter((x) => x !== id)
@@ -88,7 +96,14 @@ export function deletePerson(people: Person[], id: string): EditResult {
         spouses: without(other.spouses),
         separated: without(other.separated),
         godparents: without(other.godparents),
-        gallery: inPhotos ? other.gallery.map((g) => (g.with ? { ...g, with: without(g.with) } : g)) : other.gallery,
+        gallery: inPhotos
+          ? other.gallery.map((g) => {
+              if (!g.with && !g.faces) return g
+              const { faces, ...rest } = g
+              const kept = keepFaces(faces, (x) => x !== id)
+              return { ...rest, ...(g.with ? { with: without(g.with) } : {}), ...(kept ? { faces: kept } : {}) }
+            })
+          : other.gallery,
       }
       changed.push(updated)
       return updated
@@ -243,6 +258,8 @@ export interface PhotoEdit {
   caption: string
   /** Everybody in it besides the owner. */
   with: string[]
+  /** Where some of them are (the owner included). Left out, the squares stay as they were, for the people still in it. */
+  faces?: Faces
 }
 
 /** Writes changes to photos into the galleries they are kept in. A photo that did not really change is left alone. */
@@ -259,11 +276,12 @@ export function editPhotos(people: Person[], edits: PhotoEdit[]): EditResult {
       const tagged = new Set(edit.with.filter((id) => id !== p.id))
       const before = photo.with ?? []
       const sameTags = tagged.size === new Set(before).size && before.every((id) => tagged.has(id))
+      const faces = keepFaces(edit.faces ?? photo.faces, (id) => id === p.id || tagged.has(id))
       // The same people in another order is no change: the record is not written again for it.
-      if (caption === photo.caption && sameTags) return photo
+      if (caption === photo.caption && sameTags && sameFaces(faces, photo.faces)) return photo
       touched = true
-      const { with: _, ...rest } = photo
-      return { ...rest, caption, ...(tagged.size ? { with: [...tagged] } : {}) }
+      const { with: _, faces: __, ...rest } = photo
+      return { ...rest, caption, ...(tagged.size ? { with: [...tagged] } : {}), ...(faces ? { faces } : {}) }
     })
     if (!touched) return p
     const updated = { ...p, gallery }

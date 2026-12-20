@@ -2,7 +2,19 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildGraph } from '../src/data/graph'
 import { emptyPerson } from '../src/data/person'
 import type { Person } from '../src/data/types'
-import { formToPerson, initialForm, keepUploads, NO_PICTURES, photoEditsOf, uploadPictures } from '../src/ui/editor/form'
+import {
+  formToPerson,
+  fromSharedPeople,
+  initialForm,
+  keepUploads,
+  NO_PICTURES,
+  photoEditsOf,
+  SELF,
+  sharedPeople,
+  tagOwn,
+  tagShared,
+  uploadPictures,
+} from '../src/ui/editor/form'
 
 const person = (id: string, more: Partial<Person> = {}): Person => ({ ...emptyPerson(), id, name: id, ...more })
 const photo = (src: string, withIds?: string[]) => ({
@@ -24,7 +36,9 @@ describe('the person form', () => {
   it('starts from the record, with partners and photos written down on either side', () => {
     const form = initialForm(graph, ana)
     expect(form).toMatchObject({ partners: ['rui'], separated: ['rui'], photos: [{ image: 'own.webp' }] })
-    expect(form.shared).toEqual([{ owner: 'eva', src: 'shared.webp', caption: '', with: ['rui'], present: true }])
+    expect(form.shared).toEqual([
+      { owner: 'eva', src: 'shared.webp', caption: '', width: 4, height: 3, with: ['rui'], present: true, faces: {} },
+    ])
   })
 
   it('becomes the record again, with a side typed but not yet added', () => {
@@ -102,5 +116,71 @@ describe('uploading the pictures', () => {
     const send = upload()
     await uploadPictures(kept, ana, send)
     expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('where people are in the photos of the form', () => {
+  const spot = (x: number) => ({ x, y: 0.1, w: 0.2, h: 0.2 })
+  const faced = buildGraph([
+    person('ana', {
+      gallery: [{ ...photo('own.webp', ['rui']), faces: { ana: spot(0.1), rui: spot(0.5) } }],
+    }),
+    person('rui'),
+    person('eva', { gallery: [{ ...photo('shared.webp', ['ana', 'rui']), faces: { eva: spot(0.1), ana: spot(0.6) } }] }),
+  ])
+  const tagged = faced.byId.get('ana')!
+
+  it('calls the person themselves SELF in their own photos, and gives them their id back on saving', async () => {
+    const form = initialForm(faced, tagged)
+    expect(form.photos[0].faces).toEqual({ [SELF]: spot(0.1), rui: spot(0.5) })
+    const { pictures } = await uploadPictures(form, tagged, async () => 'never.webp')
+    expect(formToPerson(form, 'ana', pictures).gallery[0].faces).toEqual({ ana: spot(0.1), rui: spot(0.5) })
+  })
+
+  it('keeps every square when nothing about the photos was changed', async () => {
+    const form = initialForm(faced, tagged)
+    const { pictures } = await uploadPictures(form, tagged, async () => 'never.webp')
+    expect(formToPerson(form, 'ana', pictures).gallery).toEqual(tagged.gallery)
+    expect(photoEditsOf(form, 'ana')[0].faces).toEqual({ eva: spot(0.1), ana: spot(0.6) })
+  })
+
+  it('a newcomer named in a photo before saving is SELF until they have an id', async () => {
+    const form = { ...initialForm(faced, person('')), name: 'Zé' }
+    form.photos = [
+      {
+        key: 'n',
+        image: 'n.webp',
+        thumb: null,
+        preview: '',
+        view: '',
+        caption: '',
+        width: 4,
+        height: 3,
+        with: [],
+        faces: { [SELF]: spot(0.3) },
+      },
+    ]
+    const { pictures } = await uploadPictures(form, person(''), async () => 'never.webp')
+    expect(formToPerson(form, 'ze', pictures).gallery[0].faces).toEqual({ ze: spot(0.3) })
+  })
+
+  it('takes away the square of somebody taken out of a photo with the picker', () => {
+    const own = initialForm(faced, tagged).photos[0]
+    expect(tagOwn(own, [])).toEqual({ with: [], faces: { [SELF]: spot(0.1) } })
+    const shared = initialForm(faced, tagged).shared[0]
+    // The owner and the person keep theirs; once the person is out of it, theirs goes too.
+    expect(tagShared(shared, [], 'ana').faces).toEqual({ eva: spot(0.1), ana: spot(0.6) })
+    expect(tagShared({ ...shared, present: false }, [], 'ana').faces).toEqual({ eva: spot(0.1) })
+  })
+
+  it('takes the person out of a shared photo when their square goes, and puts them back when named', () => {
+    const shared = initialForm(faced, tagged).shared[0]
+    expect(sharedPeople(shared, 'ana').with).toEqual(['rui', 'ana'])
+    expect(fromSharedPeople({ with: ['rui'], faces: { eva: spot(0.1) } }, 'ana')).toEqual({
+      with: ['rui'],
+      present: false,
+      faces: { eva: spot(0.1) },
+    })
+    expect(fromSharedPeople({ with: ['rui', 'ana'], faces: {} }, 'ana').present).toBe(true)
   })
 })
