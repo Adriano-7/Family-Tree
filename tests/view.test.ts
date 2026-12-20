@@ -3,6 +3,7 @@ import { addressOf, deriveView, startingIds, viewFromAddress, WHOLE_TREE } from 
 import { buildGraph, NO_FILTER } from '../src/data/graph'
 import { emptyPerson } from '../src/data/person'
 import type { Person } from '../src/data/types'
+import type { AddressView } from '../src/ui/address'
 
 const person = (id: string, more: Partial<Person> = {}): Person => ({ ...emptyPerson(), id, name: id, ...more })
 
@@ -40,19 +41,21 @@ describe('deriveView', () => {
 })
 
 describe('shared addresses', () => {
-  it('opens a side, a line and a relationship, and goes back to the same address', () => {
+  it('opens sides, a line and a relationship, and goes back to the same address', () => {
     for (const address of [
-      { kind: 'side', slug: 'machado' },
+      { kind: 'sides', slugs: ['machado'] },
+      { kind: 'sides', slugs: ['machado', 'silva'] },
       { kind: 'line', id: 'mae' },
       { kind: 'family', id: 'mae' },
       { kind: 'relation', from: 'pai', to: 'tio' },
-    ] as const) {
+    ] satisfies AddressView[]) {
       expect(addressOf(viewFromAddress(address, graph))).toEqual(address)
     }
   })
 
   it('ignores whatever it names that is not in the tree', () => {
-    expect(viewFromAddress({ kind: 'side', slug: 'santos' }, graph)).toBe(WHOLE_TREE)
+    expect(viewFromAddress({ kind: 'sides', slugs: ['santos'] }, graph)).toBe(WHOLE_TREE)
+    expect(viewFromAddress({ kind: 'sides', slugs: ['santos', 'silva'] }, graph).filter.sides).toEqual(['Silva'])
     expect(viewFromAddress({ kind: 'line', id: 'ninguem' }, graph)).toBe(WHOLE_TREE)
     expect(viewFromAddress({ kind: 'relation', from: 'pai', to: 'pai' }, graph)).toBe(WHOLE_TREE)
   })

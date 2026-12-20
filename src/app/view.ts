@@ -95,9 +95,11 @@ export function startingIds(graph: Graph, { focus }: ViewState, visible: Set<str
 export function viewFromAddress(address: AddressView, graph: Graph): ViewState {
   const known = (id: string) => graph.byId.has(id)
   switch (address?.kind) {
-    case 'side': {
-      const side = familySides(graph).find((s) => sideSlug(s.name) === address.slug)
-      return side ? { ...WHOLE_TREE, filter: { ...NO_FILTER, sides: [side.name] } } : WHOLE_TREE
+    case 'sides': {
+      const sides = familySides(graph)
+        .filter((s) => address.slugs.includes(sideSlug(s.name)))
+        .map((s) => s.name)
+      return sides.length ? { ...WHOLE_TREE, filter: { ...NO_FILTER, sides } } : WHOLE_TREE
     }
     case 'line':
     case 'family':
@@ -111,8 +113,8 @@ export function viewFromAddress(address: AddressView, graph: Graph): ViewState {
   }
 }
 
-/** The address of a view: a closer look, otherwise the side on show. Choosing a second person is not shared. */
+/** The address of a view: a closer look, otherwise the sides on show. Choosing a second person is not shared. */
 export function addressOf({ filter, focus }: ViewState): AddressView {
   if (focus) return focus
-  return filter.sides.length ? { kind: 'side', slug: sideSlug(filter.sides[0]) } : null
+  return filter.sides.length ? { kind: 'sides', slugs: filter.sides.map(sideSlug) } : null
 }

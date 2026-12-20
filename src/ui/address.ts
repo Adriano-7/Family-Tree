@@ -2,6 +2,7 @@
  * The page address says what is on show, so any view can be shared as a link:
  *
  *   /machado                        a side of the family
+ *   /machado+magalhaes              several sides together
  *   /linhagem/rosa-machado          one person's direct line
  *   /familia/rosa-machado           everybody connected to one person
  *   /parentesco/rosa/adriano        how two people are related
@@ -10,7 +11,7 @@
 import { slugify } from '../lib/text'
 
 export type AddressView =
-  | { kind: 'side'; slug: string }
+  | { kind: 'sides'; slugs: string[] }
   | { kind: 'line'; id: string }
   | { kind: 'family'; id: string }
   | { kind: 'relation'; from: string; to: string }
@@ -21,6 +22,8 @@ const LINE = 'linhagem'
 const OLD_LINE = 'linha'
 const FAMILY = 'familia'
 const RELATION = 'parentesco'
+/** Between the sides of one address; a side's own name never has it (see `sideSlug`). */
+const SIDES_JOIN = '+'
 
 /** "Magalhães" -> "magalhaes": how a side of the family is written in an address. */
 export const sideSlug = slugify
@@ -53,7 +56,8 @@ export function readAddress(pathname: string): AddressView {
   if (first === LINE || first === OLD_LINE) return second ? { kind: 'line', id: second } : null
   if (first === FAMILY) return second ? { kind: 'family', id: second } : null
   if (first === RELATION) return second && third ? { kind: 'relation', from: second, to: third } : null
-  return first ? { kind: 'side', slug: first } : null
+  const slugs = first?.split(SIDES_JOIN).filter(Boolean)
+  return slugs?.length ? { kind: 'sides', slugs } : null
 }
 
 export function addressPath(view: AddressView): string {
@@ -66,8 +70,8 @@ export function addressPath(view: AddressView): string {
       return `/${FAMILY}/${e(view.id)}`
     case 'relation':
       return `/${RELATION}/${e(view.from)}/${e(view.to)}`
-    case 'side':
-      return `/${e(view.slug)}`
+    case 'sides':
+      return `/${view.slugs.map(e).join(SIDES_JOIN)}`
   }
 }
 

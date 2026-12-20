@@ -10,7 +10,7 @@ A family tree the whole family can browse and edit in the browser. Each person i
 
 - **Browse**: drag and zoom around the tree, jump back to your own household, or fit the whole tree on screen.
 - **Search**: find anyone by name or nickname, or by words in their story.
-- **Filter**: show one side of the family (each has its own address, like `/machado`), a range of generations, one person's lineage (ancestors and descendants) or all of their relatives.
+- **Filter**: show one or more sides of the family (each choice has its own address, like `/machado` or `/machado+magalhaes`), a range of generations, one person's lineage (ancestors and descendants) or all of their relatives.
 - **Kinship**: pick two people and the site says how they are related.
 - **Person panel**: dates, birthplace, parents, partners, children, siblings, godparents and godchildren, a story and a photo gallery.
 - **Edit in the site**: add and change people and photos without touching a file, shared with the family through a free Supabase database.

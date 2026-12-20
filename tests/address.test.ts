@@ -10,9 +10,12 @@ describe('sideSlug', () => {
 })
 
 describe('shareable addresses', () => {
-  it('reads a side, a direct line and a relationship', () => {
+  it('reads sides, a direct line and a relationship', () => {
     expect(readAddress('/')).toBeNull()
-    expect(readAddress('/Machado/')).toEqual({ kind: 'side', slug: 'machado' })
+    expect(readAddress('/Machado/')).toEqual({ kind: 'sides', slugs: ['machado'] })
+    expect(readAddress('/machado+magalhaes')).toEqual({ kind: 'sides', slugs: ['machado', 'magalhaes'] })
+    expect(readAddress('/machado%2Bmagalhaes')).toEqual({ kind: 'sides', slugs: ['machado', 'magalhaes'] })
+    expect(readAddress('/+machado+')).toEqual({ kind: 'sides', slugs: ['machado'] })
     expect(readAddress('/linhagem/rosa-machado')).toEqual({ kind: 'line', id: 'rosa-machado' })
     expect(readAddress('/linha/rosa-machado')).toEqual({ kind: 'line', id: 'rosa-machado' })
     expect(readAddress('/familia/rosa-machado')).toEqual({ kind: 'family', id: 'rosa-machado' })
@@ -32,6 +35,7 @@ describe('shareable addresses', () => {
     for (const path of [
       '/',
       '/machado',
+      '/machado+magalhaes',
       '/linhagem/rosa-machado',
       '/familia/rosa-machado',
       '/parentesco/rosa-machado/adriano-alexandre-machado',

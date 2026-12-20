@@ -8,9 +8,13 @@ interface Props {
   onChange: (filter: Filter) => void
 }
 
-/** Which side of the family is on show: one at a time, and pressing it again lets it go. */
+/** Which sides of the family are on show: any number of them together; pressing one again lets it go. */
 export function SideFilter({ sides, filter, onChange }: Props & { sides: FamilySide[] }) {
   if (!sides.length) return null
+  const toggle = (name: string) =>
+    filter.sides.includes(name)
+      ? filter.sides.filter((n) => n !== name)
+      : [...filter.sides, name].sort((a, b) => a.localeCompare(b, 'pt'))
   return (
     <div className="choices sides" role="group" aria-label={strings.filterSides}>
       {sides.map((side) => (
@@ -18,7 +22,7 @@ export function SideFilter({ sides, filter, onChange }: Props & { sides: FamilyS
           key={side.name}
           type="button"
           aria-pressed={filter.sides.includes(side.name)}
-          onClick={() => onChange({ ...filter, sides: filter.sides.includes(side.name) ? [] : [side.name] })}
+          onClick={() => onChange({ ...filter, sides: toggle(side.name) })}
         >
           {side.name}
         </button>

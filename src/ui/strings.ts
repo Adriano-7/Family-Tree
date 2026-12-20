@@ -24,7 +24,7 @@ export const strings = {
   labels: 'Nomes e datas',
   labelSurname: 'Apelido',
   labelYears: 'Datas',
-  filterSides: 'Lado da família',
+  filterSides: 'Lados da família',
   filterGenerations: 'Gerações',
   filterAllGenerations: 'Todas as gerações',
   filterGenerationsChoice: (first: number, last: number) =>
