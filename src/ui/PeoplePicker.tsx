@@ -19,8 +19,10 @@ interface Props {
   tagExtra?: (id: string) => ReactNode
 }
 
+const NOBODY: Person[] = []
+
 /** The chosen people as removable tags, and a box to find and add another. */
-export function PeoplePicker({ label, candidates, value, fixed, onChange, max = Infinity, tagExtra }: Props) {
+export function PeoplePicker({ label, candidates, value, fixed = NOBODY, onChange, max = Infinity, tagExtra }: Props) {
   const [query, setQuery] = useState('')
   const inputId = useId()
   const listId = useId()
@@ -45,9 +47,9 @@ export function PeoplePicker({ label, candidates, value, fixed, onChange, max = 
   return (
     <div className="field picker">
       <label htmlFor={inputId}>{label}</label>
-      {(value.length > 0 || !!fixed?.length) && (
+      {fixed.length + value.length > 0 && (
         <ul className="chosen">
-          {fixed?.map((person) => (
+          {fixed.map((person) => (
             <li key={person.id} className="fixed">
               <Avatar person={person} />
               {person.name}

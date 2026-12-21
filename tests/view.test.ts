@@ -7,7 +7,8 @@ import {
   startingIds,
   viewFromAddress,
   WHOLE_TREE,
-  withFilter,
+  withDistance,
+  withSides,
 } from '../src/app/view'
 import { buildGraph, NO_FILTER } from '../src/data/graph'
 import { emptyPerson } from '../src/data/person'
@@ -54,29 +55,32 @@ describe('the distance in somebody’s family', () => {
 
   it('is counted from them, as far as their family goes, and otherwise from home', () => {
     // To his sister 2, to her son and her husband 3.
-    expect(distanceCenter(graph, family, 'pai')).toEqual({ id: 'tio', furthest: 3 })
-    expect(distanceCenter(graph, { ...family, focus: { kind: 'line', id: 'tio' } }, 'pai')).toEqual({ id: 'tio', furthest: 1 })
-    expect(distanceCenter(graph, WHOLE_TREE, 'filho')).toEqual({ id: 'filho', furthest: 3 })
+    expect(distanceCenter(graph, family, 'pai')).toMatchObject({ person: { id: 'tio' }, furthest: 3 })
+    const line = { ...WHOLE_TREE, focus: { kind: 'line' as const, id: 'tio' } }
+    expect(distanceCenter(graph, line, 'pai')).toMatchObject({ person: { id: 'tio' }, furthest: 1 })
+    expect(distanceCenter(graph, WHOLE_TREE, 'filho')).toMatchObject({ person: { id: 'filho' }, furthest: 3 })
     expect(distanceCenter(graph, WHOLE_TREE, 'ninguem')).toBeNull()
   })
 
   it('narrows the family without leaving it, and is dropped with it', () => {
-    const near = withFilter(family, { ...NO_FILTER, within: { of: 'tio', steps: 2 } })
+    const near = withDistance(family, { of: 'tio', steps: 2 })
     expect(near.focus).toEqual(family.focus)
     expect(ids(deriveView(graph, near).visible)).toEqual(['avo', 'mae', 'tio'])
-    expect(withFilter(near, { ...near.filter, sides: ['Silva'] })).toEqual({
-      ...WHOLE_TREE,
-      filter: { ...NO_FILTER, sides: ['Silva'] },
-    })
+    expect(withSides(near, ['Silva'])).toEqual({ ...WHOLE_TREE, filter: { sides: ['Silva'], within: null } })
+  })
+
+  it('gives way to the tree when it was the way between two people on show', () => {
+    const relation = { ...WHOLE_TREE, focus: { kind: 'relation' as const, from: 'pai', to: 'tio' } }
+    const within = { of: 'filho', steps: 1 }
+    expect(withDistance(relation, within)).toEqual({ ...WHOLE_TREE, filter: { sides: [], within } })
   })
 })
 
 describe('choosing a side of the family', () => {
   it('shows all of it, whatever the distance was, and can then be narrowed down', () => {
-    const home = homeView(graph, 'filho', 1)
-    const side = withFilter(home, { ...home.filter, sides: ['Machado'] })
+    const side = withSides(homeView(graph, 'filho', 1), ['Machado'])
     expect(side.filter).toEqual({ sides: ['Machado'], within: null })
-    const near = withFilter(side, { ...side.filter, within: { of: 'filho', steps: 1 } })
+    const near = withDistance(side, { of: 'filho', steps: 1 })
     expect(near.filter).toEqual({ sides: ['Machado'], within: { of: 'filho', steps: 1 } })
   })
 })

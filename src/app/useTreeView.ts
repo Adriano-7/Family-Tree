@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { familySides, type Filter, type Graph, NO_FILTER } from '../data/graph'
-import { computeLayout } from '../scene/layout'
 import { HOME_DISTANCE, HOME_PERSON } from '../config'
+import { familySides, type Graph, NO_FILTER } from '../data/graph'
+import { computeLayout } from '../scene/layout'
 import { readAddress, writeAddress } from '../ui/address'
 import {
   addressOf,
@@ -14,7 +14,6 @@ import {
   viewFromAddress,
   type ViewState,
   WHOLE_TREE,
-  withFilter,
 } from './view'
 
 /**
@@ -60,6 +59,8 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
   )
 
   return {
+    /** The choices behind the view, to work out the next one from. */
+    state,
     ...state,
     ...derived,
     /** The graph of who is on show. */
@@ -79,9 +80,7 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     searchable,
     canPick: (id: string) => !relatable || relatable.has(id) || id === relatingFrom,
 
-    /** Who a filter would leave on show; null for everybody. */
-    afterFilter: (filter: Filter) => deriveView(graph, withFilter(state, filter)).visible,
-    setFilter: (filter: Filter) => setState((s) => withFilter(s, filter)),
+    show: setState,
     showFocus: (focus: Focus) => setState({ filter: NO_FILTER, focus, relatingFrom: null }),
     startRelating: (id: string) => setState({ filter: NO_FILTER, focus: null, relatingFrom: id }),
     // A distance chosen in somebody's family was counted from them: it goes too.

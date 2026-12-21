@@ -24,6 +24,9 @@ interface Props {
   onAdd: (files: File[]) => void
 }
 
+/** Those of these people who have a square in the photo. */
+const placedIn = (photo: OwnPhoto | SharedPhoto, people: Person[]) => people.filter((p) => p.id in photo.faces)
+
 const sharedKey = (photo: SharedPhoto) => `${photo.owner}:${photo.src}`
 
 /** The person's own photos, then the ones others keep that they appear in; each with its caption and who is in it. */
@@ -54,7 +57,7 @@ export function PhotoList({ photos, shared, candidates, self, selfId, relativesO
               src={photo.preview}
               caption={photo.caption}
               tagged={photo.with}
-              fixed={SELF in photo.faces ? [asSelf(SELF)] : []}
+              fixed={placedIn(photo, [asSelf(SELF)])}
               placed={Object.keys(photo.faces).length}
               candidates={candidates}
               onCaption={(caption) => changeOwn(photo.key, { caption })}
@@ -69,7 +72,7 @@ export function PhotoList({ photos, shared, candidates, self, selfId, relativesO
               src={asset(photo.thumb ?? photo.src)}
               caption={photo.caption}
               tagged={photo.with}
-              fixed={[...candidates.filter((c) => c.id === photo.owner), asSelf(selfId)].filter((p) => p.id in photo.faces)}
+              fixed={placedIn(photo, [...candidates.filter((c) => c.id === photo.owner), asSelf(selfId)])}
               placed={Object.keys(photo.faces).length}
               // Its owner is in it already.
               candidates={candidates.filter((c) => c.id !== photo.owner)}

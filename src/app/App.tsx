@@ -7,7 +7,6 @@ import type { Person } from '../data/types'
 import type { CameraRequest } from '../scene/Constellation'
 import { PersonEditor } from '../ui/editor/PersonEditor'
 import { useMediaQuery, useSelectedPerson, WIDE_SCREEN } from '../ui/hooks'
-import { callName } from '../ui/format'
 import { PersonPanel } from '../ui/PersonPanel'
 import { strings } from '../ui/strings'
 import { Dock } from './Dock'
@@ -16,6 +15,7 @@ import { Masthead } from './Masthead'
 import { usePhotoOrder } from './photoOrder'
 import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
+import { deriveView, type ViewState, withDistance, withSides } from './view'
 
 const store = createStore()
 // The sky of stars (three.js) is most of the code: it downloads while the people load.
@@ -59,11 +59,13 @@ export default function App() {
     else select(id)
   }
 
-  /** Choosing a filter that hides the open person closes them, so the choice is not undone. */
-  const changeFilter = (filter: Filter) => {
-    if (selected && !editing && view.afterFilter(filter)?.has(selected.id) === false) select(null)
-    view.setFilter(filter)
+  /** A filter that hides the open person closes them, so the choice is not undone. */
+  const showFiltered = (next: ViewState) => {
+    if (selected && !editing && deriveView(graph, next).visible?.has(selected.id) === false) select(null)
+    view.show(next)
   }
+  const chooseSides = (names: string[]) => showFiltered(withSides(view.state, names))
+  const chooseDistance = (within: Filter['within']) => showFiltered(withDistance(view.state, within))
 
   const lookAt = (target: CameraRequest['target']) => {
     if (!editing) select(null)
@@ -86,8 +88,6 @@ export default function App() {
     select(null)
   }
 
-  const centerPerson = view.center && graph.byId.get(view.center.id)
-  const center = view.center && centerPerson ? { ...view.center, name: callName(centerPerson) } : null
   const total = graph.people.length
 
   return (
@@ -118,7 +118,7 @@ export default function App() {
         view={view}
         status={tree.status}
         onPick={pick}
-        onFilter={changeFilter}
+        onSides={chooseSides}
         hasLocalChanges={tree.hasLocalChanges}
         onDiscardLocalChanges={() => {
           tree.discardLocalChanges()
@@ -130,10 +130,10 @@ export default function App() {
         <Dock
           ref={dock}
           hasHome={graph.byId.has(HOME_PERSON)}
-          center={center}
+          center={view.center}
           hasPeople={total > 0}
-          filter={view.filter}
-          onFilter={changeFilter}
+          within={view.filter.within}
+          onWithin={chooseDistance}
           labels={labels}
           onLabels={setLabels}
           onHome={() => lookAt('home')}
@@ -165,7 +165,7 @@ export default function App() {
             onAdd={startAdding}
             onLink={(relative, otherId) => tree.link(selected.id, relative, otherId)}
             onShowSide={(name) => {
-              changeFilter({ ...view.filter, sides: [name] })
+              chooseSides([name])
               // On a narrow screen the panel covers the tree: close it so the change can be seen.
               if (!wide) select(null)
             }}

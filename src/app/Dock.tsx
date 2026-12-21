@@ -1,9 +1,10 @@
 import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react'
 import type { Filter } from '../data/graph'
-import { type Center, DistanceFilter } from '../ui/Filters'
+import { DistanceFilter } from '../ui/Filters'
 import { HomeIcon, PlusIcon, WholeTreeIcon } from '../ui/icons'
 import { strings } from '../ui/strings'
 import type { Labels } from './labels'
+import type { Center } from './view'
 
 interface Props {
   ref: Ref<HTMLElement>
@@ -13,8 +14,9 @@ interface Props {
   center: Center | null
   /** Whether there is anybody to look at. */
   hasPeople: boolean
-  filter: Filter
-  onFilter: (filter: Filter) => void
+  /** The distance on show. */
+  within: Filter['within']
+  onWithin: (within: Filter['within']) => void
   labels: Labels
   onLabels: (labels: Labels) => void
   onHome: () => void
@@ -29,8 +31,8 @@ export function Dock({
   hasHome,
   center,
   hasPeople,
-  filter,
-  onFilter,
+  within,
+  onWithin,
   labels,
   onLabels,
   onHome,
@@ -59,7 +61,7 @@ export function Dock({
             <IconButton label={strings.wholeTree} onClick={onWholeTree}>
               <WholeTreeIcon />
             </IconButton>
-            {center && <DistanceFilter center={center} filter={filter} onChange={onFilter} />}
+            {center && <DistanceFilter {...center} within={within} onChange={onWithin} />}
             <button
               ref={menuButton}
               type="button"

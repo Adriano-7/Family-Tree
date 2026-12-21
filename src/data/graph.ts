@@ -281,11 +281,17 @@ export function distancesFrom(graph: Graph<PersonLinks>, id: string): Map<string
 export interface Filter {
   /** Names of the family sides to show; empty shows every side. */
   sides: string[]
-  /** Only the people at most this many steps from somebody (see `distancesFrom`); null for any distance. */
+  /**
+   * Only the people at most this many steps from somebody (see `distancesFrom`); null for any
+   * distance. Steps that reach everybody connected to them hide nobody, not even the unconnected.
+   */
   within: { of: string; steps: number } | null
 }
 
 export const NO_FILTER: Filter = { sides: [], within: null }
+
+/** The people in both sets, in the order of the first. */
+export const intersect = (a: Set<string>, b: Set<string>) => new Set([...a].filter((id) => b.has(id)))
 
 /** The people a filter leaves on show, or null when it hides nobody. */
 export function visiblePeople(graph: Graph<PersonLinks>, filter: Filter): Set<string> | null {
@@ -294,10 +300,11 @@ export function visiblePeople(graph: Graph<PersonLinks>, filter: Filter): Set<st
     visible = new Set()
     for (const side of familySides(graph)) if (filter.sides.includes(side.name)) for (const id of side.shown) visible.add(id)
   }
-  if (filter.within !== null && graph.byId.has(filter.within.of)) {
+  if (filter.within) {
     const { of, steps } = filter.within
-    const near = new Set([...distancesFrom(graph, of)].filter(([, distance]) => distance <= steps).map(([id]) => id))
-    visible = visible ? new Set([...visible].filter((id) => near.has(id))) : near
+    const distances = distancesFrom(graph, of)
+    const near = new Set([...distances.keys()].filter((id) => distances.get(id)! <= steps))
+    if (near.size < distances.size) visible = visible ? intersect(visible, near) : near
   }
   return visible && visible.size < graph.people.length ? visible : null
 }

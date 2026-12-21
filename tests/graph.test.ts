@@ -277,6 +277,9 @@ describe('family sides and filters', () => {
     const near = (steps: number) => visiblePeople(g, { ...NO_FILTER, within: { of: 'me', steps } })
     expect([...near(1)!].sort()).toEqual(['dad', 'me', 'mum'])
     expect([...near(2)!].sort()).toEqual(['dad', 'grandma', 'grandpa', 'me', 'mum'])
+    // Far enough to reach everybody connected, the stranger is shown too.
+    expect([...near(2)!]).not.toContain('stranger')
+    expect(near(3)).toBeNull()
     // Somebody who has left the tree hides nobody.
     expect(visiblePeople(g, { ...NO_FILTER, within: { of: 'nobody', steps: 1 } })).toBeNull()
   })

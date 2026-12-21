@@ -1,5 +1,5 @@
 import type { Ref } from 'react'
-import { type Filter, type Graph, pairKey } from '../data/graph'
+import { type Graph, pairKey } from '../data/graph'
 import { SideFilter } from '../ui/Filters'
 import { callName } from '../ui/format'
 import { kinshipName } from '../ui/kinship'
@@ -14,14 +14,14 @@ interface Props {
   view: TreeView
   status: LoadStatus
   onPick: (id: string) => void
-  onFilter: (filter: Filter) => void
+  onSides: (names: string[]) => void
   /** Trial mode: this browser keeps changes of its own, which can be thrown away. */
   hasLocalChanges: boolean
   onDiscardLocalChanges: () => void
 }
 
 /** The title with the count of people, the search, the sides of the family and what is on show. */
-export function Masthead({ ref, graph, view, status, onPick, onFilter, hasLocalChanges, onDiscardLocalChanges }: Props) {
+export function Masthead({ ref, graph, view, status, onPick, onSides, hasLocalChanges, onDiscardLocalChanges }: Props) {
   const total = graph.people.length
   const shown = view.shown.people.length
   return (
@@ -38,7 +38,7 @@ export function Masthead({ ref, graph, view, status, onPick, onFilter, hasLocalC
       {total > 0 && (
         <>
           <Search people={view.searchable} onSelect={onPick} />
-          <SideFilter sides={view.choosableSides} filter={view.filter} onChange={onFilter} />
+          <SideFilter sides={view.choosableSides} chosen={view.filter.sides} onChange={onSides} />
         </>
       )}
       {(view.focus || view.relatingFrom) && <FocusBanner graph={graph} view={view} />}
