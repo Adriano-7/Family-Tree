@@ -1,5 +1,5 @@
 import { type CSSProperties, type PointerEvent, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
-import { starSize, TAN, type View } from './framing'
+import { TAN, type View } from './framing'
 import type { Layout } from './layout'
 
 export interface MinimapHandle {
@@ -20,8 +20,6 @@ interface Props {
 
 /** Room around the tree on the map. */
 const EDGE = 3
-/** With stars bigger than this (in pixels) somebody is being looked at closely: the map steps aside. */
-const CLOSE_UP = 40
 /** How long the map stays once the view is still, in milliseconds: long enough to reach for it. */
 const LINGER = 2000
 
@@ -87,7 +85,7 @@ export function Minimap({ ref, layout, aroundId, onMove }: Props) {
         frame.current.setAttribute('width', String(right - left))
         frame.current.setAttribute('height', String(bottom - top))
         const allSeen = right - left >= map.width && bottom - top >= map.height
-        if (allSeen || starSize(distance, height) >= CLOSE_UP) box.current.removeAttribute('data-shown')
+        if (allSeen) box.current.removeAttribute('data-shown')
         else if (moved) {
           box.current.setAttribute('data-shown', '')
           fadeLater()
