@@ -51,6 +51,8 @@ const FOCUS_DISTANCE = 13
 const CLOSEST_FRAME = 16
 /** Room around the people framed, sideways and up and down. */
 const FRAME_MARGIN = { x: 3.5, y: 3.2 }
+/** The least room a star needs above it, and below it with its name and years. */
+const STAR_ROOM = { above: 1.4, below: 2.4 }
 /** How far the person opened is moved left, to stay clear of the panel beside the tree. */
 const PANEL_OFFSET = 3
 /** A frame that took longer than this followed a pause, and is counted as a usual one. */
@@ -181,7 +183,15 @@ function Scene({
       ((top - bottom) / 2 + FRAME_MARGIN.y) / (tan * free),
     )
     const x = (left + right) / 2
-    const y = (top + bottom) / 2 + ((covered.top - covered.bottom) / height) * distance * tan
+    // Whoever stands just above them would be cut by the controls at the top: when there is room to
+    // spare, the people framed go lower, so the row above is seen whole too.
+    const half = distance * tan * free
+    const reach = distance * tan * (width / height)
+    const above = Math.min(...[...positions.values()].filter((p) => p[1] > top && Math.abs(p[0] - x) < reach).map((p) => p[1]))
+    const lowest = bottom - STAR_ROOM.below + half
+    const wanted = above + STAR_ROOM.above - half
+    const middle = wanted <= lowest ? Math.max((top + bottom) / 2, wanted) : (top + bottom) / 2
+    const y = middle + ((covered.top - covered.bottom) / height) * distance * tan
     void controls.current?.setLookAt(x, y, distance, x, y, 0, animate)
   })
   const frameStart = useEffectEvent((animate: boolean) => frame(startIds, animate))

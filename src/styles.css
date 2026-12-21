@@ -107,6 +107,25 @@ button {
   pointer-events: auto;
 }
 
+/* The sky darkens behind the title and the controls, so faces and names do not compete with them:
+   a round shadow from the corner, fading in small steps so that no edge shows across a face. */
+.masthead::before {
+  content: '';
+  position: absolute;
+  inset: 0 -10rem -8rem 0;
+  z-index: -1;
+  background: radial-gradient(
+    farthest-side at 0 0,
+    rgb(0 0 0 / 0.9) 30%,
+    rgb(0 0 0 / 0.82) 42%,
+    rgb(0 0 0 / 0.66) 54%,
+    rgb(0 0 0 / 0.44) 66%,
+    rgb(0 0 0 / 0.22) 78%,
+    rgb(0 0 0 / 0.07) 90%,
+    transparent
+  );
+}
+
 .title {
   display: flex;
   align-items: baseline;
@@ -142,6 +161,7 @@ button {
 }
 
 .search {
+  background: rgb(22 22 24 / 0.92);
   position: relative;
   /* Above the family pills and the focus chip beneath it, so the results list covers them. */
   z-index: 5;
@@ -320,8 +340,7 @@ button {
   padding: 0.3rem 0.85rem;
   border: 1px solid rgb(255 255 255 / 0.1);
   border-radius: 999px;
-  background: rgb(22 22 24 / 0.62);
-  backdrop-filter: blur(22px) saturate(1.5);
+  background: rgb(22 22 24 / 0.92);
   color: var(--haze);
   font-size: 0.85rem;
 }
@@ -1803,6 +1822,18 @@ button:disabled {
   .masthead {
     width: 100%;
     padding: 1rem 1rem 0;
+  }
+
+  /* The controls span the screen here, so the shadow comes down from the whole top edge. */
+  .masthead::before {
+    inset: 0 0 -2.5rem;
+    background: linear-gradient(
+      rgb(0 0 0 / 0.92) calc(100% - 5rem),
+      rgb(0 0 0 / 0.7) calc(100% - 3.5rem),
+      rgb(0 0 0 / 0.3) calc(100% - 1.75rem),
+      rgb(0 0 0 / 0.08) calc(100% - 0.6rem),
+      transparent
+    );
   }
 
   .dock {
