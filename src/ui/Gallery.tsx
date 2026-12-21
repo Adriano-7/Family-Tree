@@ -4,8 +4,8 @@ import type { Graph } from '../data/graph'
 import type { PersonPhoto, PhotoPeople } from '../data/photos'
 import { personHref } from './address'
 import { errorMessage } from './errors'
-import { asset } from './format'
-import { IdentifyIcon } from './icons'
+import { asset, namesTogether } from './format'
+import { CloseIcon, IdentifyIcon } from './icons'
 import { PhotoFaces } from './photo/PhotoFaces'
 import { closeRelatives } from './photo/suggest'
 import { preload } from './preload'
@@ -133,7 +133,8 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
 
   const people = current ? shown(current) : null
   const inPhoto = current && people ? [current.owner, ...people.with.filter((x) => x !== current.owner)] : []
-  const nameOf = (id: string) => graph.byId.get(id)?.name ?? ''
+  const peopleInPhoto = inPhoto.map((id) => graph.byId.get(id)).filter((p) => p !== undefined)
+  const shortNames = namesTogether(peopleInPhoto)
 
   return (
     <>
@@ -213,25 +214,24 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
             ) : (
               current.caption && <p className="photo-title">{current.caption}</p>
             )}
-            {inPhoto.length > 1 && (
-              <p className="in-photo">
-                {strings.inPhoto}:{' '}
-                {inPhoto.map((id, i) => (
-                  <span key={id}>
-                    {i > 0 && ', '}
+            {peopleInPhoto.length > 1 && (
+              <ul className="in-photo" aria-label={strings.inPhoto}>
+                {peopleInPhoto.map(({ id, name }) => (
+                  <li key={id}>
                     <a
                       href={personHref(id)}
+                      title={name}
                       onClick={close}
                       onPointerEnter={() => setHighlight(id)}
                       onPointerLeave={() => setHighlight(null)}
                       onFocus={() => setHighlight(id)}
                       onBlur={() => setHighlight(null)}
                     >
-                      {nameOf(id)}
+                      {shortNames.get(id)}
                     </a>
-                  </span>
+                  </li>
                 ))}
-              </p>
+              </ul>
             )}
             {error && (
               <p className="photo-error" role="alert">
@@ -240,13 +240,8 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
             )}
             <div className="photo-actions">
               {images.length > 1 && (
-                <button type="button" onClick={() => step(-1)} aria-label={strings.previousPhoto}>
+                <button type="button" className="previous" onClick={() => step(-1)} aria-label={strings.previousPhoto}>
                   ‹
-                </button>
-              )}
-              {images.length > 1 && (
-                <button type="button" onClick={() => step(1)} aria-label={strings.nextPhoto}>
-                  ›
                 </button>
               )}
               {onEditPhoto &&
@@ -260,12 +255,17 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
                     {strings.identify}
                   </button>
                 ))}
-              {!tagging && (
-                <button type="button" className="text" onClick={close}>
-                  {strings.close}
+              {images.length > 1 && (
+                <button type="button" className="next" onClick={() => step(1)} aria-label={strings.nextPhoto}>
+                  ›
                 </button>
               )}
             </div>
+            {!tagging && (
+              <button type="button" className="close-photo" aria-label={strings.close} onClick={close}>
+                <CloseIcon />
+              </button>
+            )}
             {undo && (
               <div
                 className="undo-toast"

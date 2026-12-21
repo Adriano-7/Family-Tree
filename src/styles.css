@@ -1365,15 +1365,25 @@ button:disabled {
   margin: 0;
 }
 
+/* Who is in it: quiet, as the names by the faces say the same. */
 .lightbox .in-photo {
   flex: none;
-  margin-top: 0.6rem;
-  color: var(--haze);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.15rem 1.1rem;
+  max-width: 60rem;
+  margin-top: 0.7rem;
   font-size: 0.88rem;
-  text-align: center;
 }
 
 .lightbox .in-photo a {
+  color: var(--haze);
+  text-decoration: none;
+}
+
+.lightbox .in-photo a:hover,
+.lightbox .in-photo a:focus-visible {
   color: var(--paper);
 }
 
@@ -1428,6 +1438,7 @@ button:disabled {
 }
 
 .lightbox figure {
+  position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1497,14 +1508,64 @@ button:disabled {
   margin-top: 0.2rem;
 }
 
-/* On the narrowest phones the buttons only fit on one line without the drawing. */
-@media (max-width: 359px) {
-  .photo-actions {
-    gap: 0.4rem;
+/* The ways out of the photo keep to its edges, away from the words: the cross in the corner, and
+   the arrows at the sides (on a narrow screen, at the ends of the row of buttons). */
+.lightbox .close-photo,
+.photo-actions .previous,
+.photo-actions .next {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(44 44 47 / 0.8);
+}
+
+.lightbox .close-photo:hover,
+.photo-actions .previous:hover,
+.photo-actions .next:hover {
+  background: rgb(80 80 84 / 0.9);
+}
+
+.lightbox .close-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+.photo-actions .previous,
+.photo-actions .next {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+@media (min-width: 900px) {
+  /* Room for the arrows beside the widest photo. */
+  .lightbox .photo-stage {
+    width: calc(100% - 8rem);
   }
 
-  .photo-actions .identify svg {
-    display: none;
+  .photo-actions .previous,
+  .photo-actions .next {
+    position: absolute;
+    top: calc(50% - 1.375rem);
+  }
+
+  .photo-actions .previous {
+    left: 0;
+  }
+
+  .photo-actions .next {
+    right: 0;
+  }
+}
+
+@media (max-width: 899px) {
+  .photo-actions:has(.previous) {
+    justify-content: space-between;
+    width: 100%;
   }
 }
 
