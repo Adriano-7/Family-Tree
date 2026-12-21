@@ -46,6 +46,15 @@ describe('the person form', () => {
     expect(formToPerson(form, 'ana', NO_PICTURES)).toMatchObject({ families: ['Vieira'], nickname: null, separated: ['rui'] })
   })
 
+  it('shows dates the way they are typed, and keeps them the way they are stored', () => {
+    const form = initialForm(graph, { ...ana, born: '1938-04-12', died: '2015' })
+    expect(form).toMatchObject({ born: '12/04/1938', died: '2015' })
+    expect(formToPerson(form, 'ana', NO_PICTURES)).toMatchObject({ born: '1938-04-12', died: '2015' })
+    const typed = { ...form, born: '3 de maio de 1940', died: 'ontem' }
+    expect(formToPerson(typed, 'ana', NO_PICTURES)).toMatchObject({ born: '1940-05-03', died: 'ontem' })
+    expect(formToPerson({ ...form, born: ' ' }, 'ana', NO_PICTURES).born).toBeNull()
+  })
+
   it('puts the person back in a shared photo, unless taken out of it', () => {
     const form = initialForm(graph, ana)
     expect(photoEditsOf(form, 'ana')[0].with).toEqual(['rui', 'ana'])

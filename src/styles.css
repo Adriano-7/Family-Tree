@@ -229,7 +229,9 @@ button {
   position: absolute;
   top: calc(100% + 0.5rem);
   left: 0;
-  right: 0;
+  /* Wider than the box above it, so a full name fits on one line. */
+  width: 28rem;
+  max-width: calc(100vw - 2rem);
   z-index: 3;
   max-height: min(50vh, 22rem);
   overflow-y: auto;
@@ -256,7 +258,9 @@ button {
 }
 
 /* Where the words were found, when it was not in the name. */
-.search .who small {
+.search .who small,
+.options .who small,
+.add-relative-list .who small {
   display: block;
   overflow: hidden;
   color: var(--haze);
@@ -1063,6 +1067,13 @@ button:disabled {
 
 .field {
   margin-top: 1.25rem;
+}
+
+.field .note {
+  display: block;
+  margin-top: 0.3rem;
+  color: var(--warm);
+  font-size: 0.82rem;
 }
 
 .field-row {
@@ -2135,6 +2146,17 @@ button:disabled {
 
   .portrait.small img {
     height: 6.9rem;
+  }
+
+  .search ul {
+    width: 100%;
+  }
+
+  /* Both parents' names rarely fit on one line here. */
+  .search .who small,
+  .options .who small,
+  .add-relative-list .who small {
+    white-space: normal;
   }
 
   /* What the search finds stops short of the sheet. */

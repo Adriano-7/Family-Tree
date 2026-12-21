@@ -16,6 +16,9 @@ export const strings = {
   searchLabel: 'Procurar uma pessoa',
   searchPlaceholder: 'Procurar',
   searchNoResults: 'Ninguém encontrado',
+  childOf: (parents: string[]) => `filho(a) de ${parents.join(' e ')}`,
+  partnerOf: (name: string) => `companheiro(a) de ${name}`,
+  exPartnerOf: (name: string) => `ex-companheiro(a) de ${name}`,
 
   // View controls
   dock: 'Vista e filtros',
@@ -129,7 +132,7 @@ export const strings = {
   fieldNicknameHelp: 'O nome por que é tratado(a) no dia a dia.',
   fieldBorn: 'Nascimento',
   fieldDied: 'Falecimento',
-  fieldDateHelp: 'Um ano (1938) ou uma data completa (1938-04-12). Deixe em branco se não souber.',
+  fieldDateHelp: 'Um ano (1938), um mês (04/1938) ou uma data completa (12/04/1938). Deixe em branco se não souber.',
   fieldBirthplace: 'Local de nascimento',
   fieldParents: 'Pais',
   fieldPartners: 'Companheiros(as)',
@@ -165,7 +168,7 @@ export const strings = {
 
   errors: {
     name: 'Escreva primeiro o nome.',
-    date: 'As datas devem ter o formato 1938 ou 1938-04-12.',
+    date: 'Não foi possível ler uma das datas. Escreva-a como 1938, 04/1938 ou 12/04/1938.',
     loop: 'Estes pais fariam desta pessoa o seu próprio antepassado.',
     unreachable: 'Não foi possível contactar a árvore genealógica. Verifique a ligação e tente outra vez.',
     'storage-full': 'Este navegador já não tem espaço para guardar as alterações. As fotografias ocupam a maior parte.',

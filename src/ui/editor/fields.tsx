@@ -2,19 +2,21 @@ import { type InputHTMLAttributes, type Ref, type TextareaHTMLAttributes, useId 
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'value' | 'onChange'>
 
-/** A labelled line of text. */
+/** A labelled line of text, with a note under it if there is something to say about what was typed. */
 export function TextField({
   label,
   value,
   onChange,
+  note,
   ref,
   ...input
-}: { label: string; value: string; onChange: (value: string) => void; ref?: Ref<HTMLInputElement> } & InputProps) {
+}: { label: string; value: string; note?: string; onChange: (value: string) => void; ref?: Ref<HTMLInputElement> } & InputProps) {
   const id = useId()
   return (
     <div className="field">
       <label htmlFor={id}>{label}</label>
       <input id={id} ref={ref} value={value} onChange={(e) => onChange(e.target.value)} {...input} />
+      {note && <small className="note">{note}</small>}
     </div>
   )
 }

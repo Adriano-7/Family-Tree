@@ -1,9 +1,6 @@
 import { slugify } from '../lib/text'
 import type { Person } from './types'
 
-/** "1938", "1938-04" or "1938-04-12". */
-export const DATE_PATTERN = /^\d{4}(-\d{2}(-\d{2})?)?$/
-
 export function emptyPerson(): Person {
   return {
     id: '',

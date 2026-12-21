@@ -112,7 +112,7 @@ export function WhoIsThis({ candidates, suggested, current, currentIsOwner, anch
               onPointerMove={() => active.setActive(i)}
               onClick={() => onChoose(person.id)}
             >
-              <PersonRow person={person} />
+              <PersonRow person={person} compact />
             </li>
           ))}
           {typed && options.length === 0 && <li className="none">{strings.searchNoResults}</li>}

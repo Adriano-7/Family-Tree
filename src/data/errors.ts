@@ -5,7 +5,7 @@
 export type TreeErrorReason =
   /** The person has no name. */
   | 'name'
-  /** A date is not written as 1938, 1938-04 or 1938-04-12. */
+  /** A date cannot be read, or does not exist. */
   | 'date'
   /** The change would make somebody their own ancestor. */
   | 'loop'

@@ -43,6 +43,12 @@ describe('savePerson', () => {
     expect(changed.map((p) => p.id).sort()).toEqual(['a', 'b'])
   })
 
+  it('lets an impossible date saved long ago be, until it is changed', () => {
+    const old = person('a', { born: '1919-19-14' })
+    expect(() => checkPerson([old], { ...old, nickname: 'Ana' })).not.toThrow()
+    expect(() => checkPerson([old], { ...old, born: '1919-20-14' })).toThrow(expect.objectContaining({ reason: 'date' }))
+  })
+
   it('refuses an empty name, a bad date and a person who would be their own ancestor', () => {
     const reason = (run: () => unknown) => {
       try {

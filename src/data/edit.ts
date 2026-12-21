@@ -4,7 +4,8 @@
  */
 import { TreeError } from './errors'
 import { buildGraph, findAncestorLoop, type Graph, lineage, pairKey, parentsOf, siblings } from './graph'
-import { DATE_PATTERN, emptyPerson, tidyFamilyNames } from './person'
+import { isDate } from './dates'
+import { emptyPerson, tidyFamilyNames } from './person'
 import { type Faces, keepFaces, sameFaces } from './photos'
 import type { GalleryImage, Person } from './types'
 
@@ -46,7 +47,10 @@ function tidy(person: Person): Person {
 /** Throws a `TreeError` when a tidied record cannot join the others as it is. */
 function check(people: Person[], person: Person) {
   if (!person.name) throw new TreeError('name')
-  if ([person.born, person.died].some((date) => date && !DATE_PATTERN.test(date))) throw new TreeError('date')
+  // An impossible date saved long ago does not get in the way of changing something else.
+  const before = people.find((p) => p.id === person.id)
+  const refused = (key: 'born' | 'died') => person[key] && person[key] !== before?.[key] && !isDate(person[key])
+  if (refused('born') || refused('died')) throw new TreeError('date')
   if (findAncestorLoop([...people.filter((p) => p.id !== person.id), person])) throw new TreeError('loop')
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { parseDate } from '../../data/dates'
 import { checkPerson, type PhotoEdit } from '../../data/edit'
 import { type Graph, lineage } from '../../data/graph'
 import { IMAGE_SIZES, needsSmallCopy, prepareImage } from '../../data/images'
@@ -6,7 +7,7 @@ import { emptyPerson, newPersonId } from '../../data/person'
 import type { Store } from '../../data/store'
 import type { Person } from '../../data/types'
 import { errorMessage } from '../errors'
-import { asset } from '../format'
+import { asset, formatDate } from '../format'
 import { useEscapeKey, useLeaveWarning, usePreviewUrls } from '../hooks'
 import { PeoplePicker } from '../PeoplePicker'
 import { closeRelatives } from '../photo/suggest'
@@ -16,6 +17,7 @@ import { DiscardQuestion } from './DiscardQuestion'
 import { FamiliesField } from './FamiliesField'
 import { TextAreaField, TextField } from './fields'
 import {
+  dateFrom,
   formToPerson,
   initialForm,
   keepUploads,
@@ -40,6 +42,12 @@ interface Props {
   onSave: (person: Person, photoEdits: PhotoEdit[]) => Promise<void>
   onCancel: () => void
   onDelete?: () => Promise<void>
+}
+
+/** What a date was taken for, in words, so that a day and a month swapped are noticed. A year says it by itself. */
+const dateNote = (text: string) => {
+  const date = parseDate(text)
+  return date && date.length > 4 ? formatDate(date) : undefined
 }
 
 const toggle = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id])
@@ -145,8 +153,8 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
       ...emptyPerson(),
       id: SELF,
       name: form.name.trim() || strings.thisPerson,
-      born: form.born.trim() || null,
-      died: form.died.trim() || null,
+      born: dateFrom(form.born),
+      died: dateFrom(form.died),
       thumb: portrait.kind === 'new' ? portrait.preview : portrait.kind === 'remove' ? null : person.thumb,
     }),
     [form.name, form.born, form.died, portrait, person.thumb],
@@ -185,10 +193,17 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
             label={strings.fieldBorn}
             value={form.born}
             onChange={(born) => update({ born })}
-            placeholder="1938"
-            inputMode="numeric"
+            note={dateNote(form.born)}
+            placeholder="12/04/1938"
+            autoComplete="off"
           />
-          <TextField label={strings.fieldDied} value={form.died} onChange={(died) => update({ died })} inputMode="numeric" />
+          <TextField
+            label={strings.fieldDied}
+            value={form.died}
+            onChange={(died) => update({ died })}
+            note={dateNote(form.died)}
+            autoComplete="off"
+          />
         </div>
         <p className="help">{strings.fieldDateHelp}</p>
 

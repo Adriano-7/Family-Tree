@@ -11,7 +11,7 @@ const outPhotos = path.resolve(process.env.CONTENT_OUT_PHOTOS ?? 'public/photos'
 const peopleDir = path.join(contentDir, 'people')
 const photosDir = path.join(contentDir, 'photos')
 
-/** 1938, 1938-04 or 1938-04-12: the same rule as DATE_PATTERN in src/data/person.ts. */
+/** 1938, 1938-04 or 1938-04-12: the same shape as in src/data/dates.ts. */
 const DATE_PATTERN = /^\d{4}(-\d{2}(-\d{2})?)?$/
 /** A person's file name, which is also their id: maria-silva.md. */
 const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/

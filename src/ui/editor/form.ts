@@ -1,4 +1,5 @@
 /** What the person form holds, and how it becomes a record: pure functions, apart from the uploads. */
+import { parseDate, typedDate } from '../../data/dates'
 import type { PhotoEdit } from '../../data/edit'
 import { type Graph, pairKey } from '../../data/graph'
 import { tidyFamilyNames } from '../../data/person'
@@ -119,8 +120,8 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
   return {
     name: person.name,
     nickname: person.nickname ?? '',
-    born: person.born ?? '',
-    died: person.died ?? '',
+    born: typedDate(person.born ?? ''),
+    died: typedDate(person.died ?? ''),
     birthplace: person.birthplace ?? '',
     bio: person.bio,
     parents: person.parents.filter(known),
@@ -160,14 +161,17 @@ export function initialForm(graph: Graph, person: Person): PersonForm {
   }
 }
 
+/** A date typed in the form as it is kept. One that cannot be read stays as it is, to be refused on saving. */
+export const dateFrom = (text: string): string | null => parseDate(text) ?? (text.trim() || null)
+
 /** The record the form describes. */
 export function formToPerson(form: PersonForm, id: string, pictures: Pictures): Person {
   return {
     id,
     name: form.name,
     nickname: form.nickname.trim() || null,
-    born: form.born.trim() || null,
-    died: form.died.trim() || null,
+    born: dateFrom(form.born),
+    died: dateFrom(form.died),
     birthplace: form.birthplace.trim() || null,
     parents: form.parents,
     spouses: form.partners,
