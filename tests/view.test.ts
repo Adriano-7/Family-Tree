@@ -8,6 +8,7 @@ import {
   viewFromAddress,
   WHOLE_TREE,
   withDistance,
+  withoutFocus,
   withSides,
 } from '../src/app/view'
 import { buildGraph, NO_FILTER } from '../src/data/graph'
@@ -73,6 +74,24 @@ describe('the distance in somebody’s family', () => {
     const relation = { ...WHOLE_TREE, focus: { kind: 'relation' as const, from: 'pai', to: 'tio' } }
     const within = { of: 'filho', steps: 1 }
     expect(withDistance(relation, within)).toEqual({ ...WHOLE_TREE, filter: { sides: [], within } })
+  })
+})
+
+describe('the distance while choosing a second person', () => {
+  const relating = { ...WHOLE_TREE, relatingFrom: 'tio' }
+
+  it('is counted from the first one, as far as their relatives go', () => {
+    // To his sister 2, to her son 3; her husband is not his relative.
+    expect(distanceCenter(graph, relating, 'pai')).toMatchObject({ person: { id: 'tio' }, furthest: 3 })
+    expect(distanceCenter(graph, { ...WHOLE_TREE, relatingFrom: 'vizinho' }, 'pai')).toMatchObject({ furthest: 0 })
+    const near = withDistance(relating, { of: 'tio', steps: 2 })
+    expect(ids(deriveView(graph, near).visible)).toEqual(['avo', 'mae', 'tio'])
+  })
+
+  it('is dropped on going back to the tree, which keeps the sides chosen', () => {
+    const near = withDistance(withSides(relating, ['Machado']), { of: 'tio', steps: 1 })
+    expect(near.relatingFrom).toBe('tio')
+    expect(withoutFocus(near)).toEqual({ ...WHOLE_TREE, filter: { sides: ['Machado'], within: null } })
   })
 })
 

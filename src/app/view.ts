@@ -50,17 +50,25 @@ export interface Center {
   furthest: number
 }
 
+/** The one person the view is about, if any, and the people it can show: whoever's line, family or relatives. */
+function subjectOf(graph: Graph, { focus, relatingFrom }: ViewState): { id: string; people: Set<string> } | null {
+  if (relatingFrom && graph.byId.has(relatingFrom)) return { id: relatingFrom, people: relatives(graph, relatingFrom) }
+  if (!focus || focus.kind === 'relation' || !graph.byId.has(focus.id)) return null
+  return { id: focus.id, people: peopleOfFocus(graph, focus) }
+}
+
 /**
- * Distances are counted from whoever's line or family is on show, and reach as far as it goes;
- * otherwise from the home person. Null when they are not in the tree.
+ * Distances are counted from the person the view is about (whoever's line or family is on show, or
+ * the first of two being related), and reach as far as it goes; otherwise from the home person.
+ * Null when they are not in the tree.
  */
-export function distanceCenter(graph: Graph, { focus }: ViewState, homeId: string): Center | null {
-  const focused = focus && focus.kind !== 'relation' && graph.byId.has(focus.id) ? focus : null
-  const person = graph.byId.get(focused?.id ?? homeId)
+export function distanceCenter(graph: Graph, state: ViewState, homeId: string): Center | null {
+  const subject = subjectOf(graph, state)
+  const person = graph.byId.get(subject?.id ?? homeId)
   if (!person) return null
   const distances = distancesFrom(graph, person.id)
-  const reached = focused ? peopleOfFocus(graph, focused) : distances.keys()
-  return { person, furthest: Math.max(...[...reached].map((id) => distances.get(id)!)) }
+  const reached = [...(subject?.people ?? distances.keys())]
+  return { person, furthest: Math.max(0, ...reached.map((id) => distances.get(id)!)) }
 }
 
 /**
@@ -78,6 +86,13 @@ export const withDistance = (state: ViewState, within: Filter['within']): ViewSt
   ...state,
   filter: { ...state.filter, within },
   focus: state.focus?.kind === 'relation' ? null : state.focus,
+})
+
+/** Back to the tree from a closer look, or from choosing a second person. A distance was counted from that person: it goes too. */
+export const withoutFocus = (state: ViewState): ViewState => ({
+  filter: { ...state.filter, within: null },
+  focus: null,
+  relatingFrom: null,
 })
 
 export interface DerivedView {

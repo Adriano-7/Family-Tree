@@ -14,6 +14,7 @@ import {
   viewFromAddress,
   type ViewState,
   WHOLE_TREE,
+  withoutFocus,
 } from './view'
 
 /**
@@ -83,8 +84,7 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     show: setState,
     showFocus: (focus: Focus) => setState({ filter: NO_FILTER, focus, relatingFrom: null }),
     startRelating: (id: string) => setState({ filter: NO_FILTER, focus: null, relatingFrom: id }),
-    // A distance chosen in somebody's family was counted from them: it goes too.
-    clearFocus: () => setState((s) => (s.focus ? WHOLE_TREE : { ...s, relatingFrom: null })),
+    clearFocus: () => setState(withoutFocus),
     showWholeTree: () => setState(WHOLE_TREE),
     showHome: () => setState(homeView(graph, HOME_PERSON, HOME_DISTANCE)),
   }
