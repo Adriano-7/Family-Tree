@@ -1,4 +1,4 @@
-import { type CSSProperties, type PointerEvent, type Ref, useImperativeHandle, useMemo, useRef } from 'react'
+import { type CSSProperties, type PointerEvent, type Ref, useEffect, useImperativeHandle, useMemo, useRef } from 'react'
 import { starSize, TAN, type View } from './framing'
 import type { Layout } from './layout'
 
@@ -22,15 +22,32 @@ interface Props {
 const EDGE = 3
 /** With stars bigger than this (in pixels) somebody is being looked at closely: the map steps aside. */
 const CLOSE_UP = 40
+/** How long the map stays once the view is still, in milliseconds: long enough to reach for it. */
+const LINGER = 2000
 
 /**
  * The whole tree in small, for one too big to be seen at once: shows which part is on screen, and
- * goes to another when tapped or dragged. An extra for the pointer: the search does the same by keyboard.
+ * goes to another when tapped or dragged. It comes up as the view moves and fades once that is still,
+ * leaving the people behind it to be seen and tapped. An extra for the pointer: the search does the same by keyboard.
  */
 export function Minimap({ ref, layout, aroundId, onMove }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const drawing = useRef<SVGSVGElement>(null)
   const frame = useRef<SVGRectElement>(null)
+  /** The view last marked: frames are also drawn while it is still, as when a star lights up. */
+  const seen = useRef('')
+  /** Whether the mouse is over the map, or a finger on it. */
+  const held = useRef(false)
+  const fading = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  /** Fades the map in a while, counting again from now. */
+  const fadeLater = () => {
+    clearTimeout(fading.current)
+    fading.current = setTimeout(() => {
+      if (!held.current) box.current?.removeAttribute('data-shown')
+    }, LINGER)
+  }
+  useEffect(() => () => clearTimeout(fading.current), [])
 
   const { positions, segments } = layout
   // The page counts down from the top, the chart up from the bottom: heights change sign.
@@ -55,6 +72,9 @@ export function Minimap({ ref, layout, aroundId, onMove }: Props) {
       top: () => box.current?.getBoundingClientRect().top ?? window.innerHeight,
       mark: ({ x, y, distance }, width, height) => {
         if (!box.current || !frame.current) return
+        const now = [x, y, distance, width, height].map((n) => n.toFixed(2)).join()
+        const moved = now !== seen.current
+        seen.current = now
         const halfHeight = distance * TAN
         const halfWidth = halfHeight * (width / height)
         // Kept inside the map, so its outline is always seen whole.
@@ -67,7 +87,11 @@ export function Minimap({ ref, layout, aroundId, onMove }: Props) {
         frame.current.setAttribute('width', String(right - left))
         frame.current.setAttribute('height', String(bottom - top))
         const allSeen = right - left >= map.width && bottom - top >= map.height
-        box.current.toggleAttribute('data-shown', !allSeen && starSize(distance, height) < CLOSE_UP)
+        if (allSeen || starSize(distance, height) >= CLOSE_UP) box.current.removeAttribute('data-shown')
+        else if (moved) {
+          box.current.setAttribute('data-shown', '')
+          fadeLater()
+        }
       },
     }),
     [map],
@@ -87,6 +111,14 @@ export function Minimap({ ref, layout, aroundId, onMove }: Props) {
       className="minimap"
       aria-hidden="true"
       style={{ '--shape': map.width / map.height } as CSSProperties}
+      // A finger enters as it touches and leaves as it lifts.
+      onPointerEnter={() => {
+        held.current = true
+      }}
+      onPointerLeave={() => {
+        held.current = false
+        fadeLater()
+      }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         goTo(e, true)
