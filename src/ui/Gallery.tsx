@@ -154,7 +154,6 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
                 >
                   <img src={asset(img.thumb ?? img.src)} alt={img.caption} width={img.width} height={img.height} loading="lazy" />
                 </button>
-                {img.caption && <p>{img.caption}</p>}
               </li>
             ))}
           </ul>

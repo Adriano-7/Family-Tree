@@ -978,13 +978,6 @@ button:disabled {
   object-fit: cover;
 }
 
-.gallery p {
-  margin-top: 0.35rem;
-  color: var(--haze);
-  font-size: 0.85rem;
-  line-height: 1.35;
-}
-
 .relatives ul {
   display: grid;
   gap: 0.2rem;
