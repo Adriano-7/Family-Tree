@@ -64,12 +64,12 @@ export function TagPhotoDialog({
           tagging
           onChange={(next) => onChange(next)}
         />
-        <figcaption>
-          <span className="tag-help">{strings.tagHelp}</span>
+        <p className="tag-help">{strings.tagHelp}</p>
+        <div className="photo-actions">
           <button type="button" className="primary" onClick={() => dialog.current?.close()}>
             {strings.done}
           </button>
-        </figcaption>
+        </div>
       </figure>
     </dialog>
   )

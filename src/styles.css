@@ -1436,16 +1436,17 @@ button:disabled {
   margin: 0;
 }
 
-.lightbox figcaption {
+.photo-actions {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.6rem;
   margin-top: 0.8rem;
 }
 
-.lightbox figcaption button {
+.photo-actions button {
   min-width: 2.4rem;
   padding: 0.3rem 0.8rem;
   border: 1px solid var(--line);
@@ -1453,26 +1454,58 @@ button:disabled {
   background: none;
 }
 
-.lightbox figcaption button:hover {
+.photo-actions button:hover {
   border-color: var(--paper);
 }
 
-.lightbox figcaption button.primary {
+.photo-actions button.primary {
   border-color: var(--paper);
   background: var(--paper);
   color: #000;
 }
 
-.lightbox figcaption .identify {
+.photo-actions .identify {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
 }
 
+/* What the photo is of, right under it. A very long one scrolls, so the photo keeps its room. */
+.lightbox .photo-title,
 .lightbox .tag-help {
-  color: var(--haze);
+  flex: none;
+  max-width: 42rem;
+  max-height: 4.2em;
+  margin-top: 0.7rem;
+  overflow-y: auto;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   text-align: center;
   text-wrap: balance;
+}
+
+.lightbox .photo-title {
+  font-weight: 500;
+}
+
+.lightbox .tag-help {
+  color: var(--haze);
+}
+
+/* The names belong with the title over them. */
+.lightbox .photo-title + .in-photo {
+  margin-top: 0.2rem;
+}
+
+/* On the narrowest phones the buttons only fit on one line without the drawing. */
+@media (max-width: 359px) {
+  .photo-actions {
+    gap: 0.4rem;
+  }
+
+  .photo-actions .identify svg {
+    display: none;
+  }
 }
 
 .lightbox .photo-error {
@@ -2256,7 +2289,7 @@ button:disabled {
   button.quiet,
   .menu button,
   .undo-toast button,
-  .lightbox figcaption button {
+  .photo-actions button {
     min-height: 2.75rem;
   }
 
@@ -2265,7 +2298,7 @@ button:disabled {
     min-height: 0;
   }
 
-  .lightbox figcaption button {
+  .photo-actions button {
     min-width: 2.75rem;
   }
 

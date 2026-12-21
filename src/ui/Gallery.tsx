@@ -208,6 +208,11 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
               onChange={(next, removed) => void change(current, next, removed)}
               onOpen={close}
             />
+            {tagging ? (
+              <p className="tag-help">{strings.tagHelp}</p>
+            ) : (
+              current.caption && <p className="photo-title">{current.caption}</p>
+            )}
             {inPhoto.length > 1 && (
               <p className="in-photo">
                 {strings.inPhoto}:{' '}
@@ -233,13 +238,12 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
                 {error}
               </p>
             )}
-            <figcaption>
+            <div className="photo-actions">
               {images.length > 1 && (
                 <button type="button" onClick={() => step(-1)} aria-label={strings.previousPhoto}>
                   ‹
                 </button>
               )}
-              <span className={tagging ? 'tag-help' : undefined}>{tagging ? strings.tagHelp : current.caption}</span>
               {images.length > 1 && (
                 <button type="button" onClick={() => step(1)} aria-label={strings.nextPhoto}>
                   ›
@@ -261,7 +265,7 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
                   {strings.close}
                 </button>
               )}
-            </figcaption>
+            </div>
             {undo && (
               <div
                 className="undo-toast"
