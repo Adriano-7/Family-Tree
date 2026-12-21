@@ -806,7 +806,7 @@ button:disabled {
   top: 0.9rem;
   z-index: 1;
   float: right;
-  /* Takes no room: the name stays below it, and the portrait beside it. */
+  /* Takes no room: the portrait goes under it, and a name without one stays below it. */
   margin: 0.9rem 0.9rem -3.2rem 0;
   padding: 0.35rem 0.9rem;
   border: 1px solid var(--line);
@@ -830,14 +830,6 @@ button:disabled {
   border-radius: 14px;
   overflow: hidden;
   background: none;
-}
-
-.portrait.small {
-  width: 8rem;
-}
-
-.portrait.small img {
-  height: 10rem;
 }
 
 .portrait::before {
@@ -880,6 +872,35 @@ button:disabled {
 
 .panel.person h2 {
   font-size: 1.45rem;
+}
+
+/* Beside the tree there is room for the portrait right across the panel; short enough for the name
+   and what follows to be seen without scrolling. Pressing it shows the rest of it. */
+@media (min-width: 900px) {
+  .person header:has(.portrait) {
+    padding-top: 0;
+  }
+
+  .person .portrait {
+    width: calc(100% + 3.5rem);
+    margin: 0 -1.75rem;
+    border-radius: 0;
+    outline-offset: -4px;
+  }
+
+  .person .portrait img {
+    max-height: 80vh;
+  }
+
+  .person .portrait.small img {
+    height: min(42vh, 24rem);
+    /* Cropped mostly from below: heads are near the top. */
+    object-position: 50% 6%;
+  }
+
+  .portrait + .person-names {
+    padding-top: 0.25rem;
+  }
 }
 
 .person .panel-body {

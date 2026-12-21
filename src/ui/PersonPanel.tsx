@@ -157,7 +157,7 @@ export function PersonPanel({
   )
 }
 
-/** The portrait, beside the name; across the whole panel once it is pressed. */
+/** The portrait: beside the name on a narrow screen, across the panel on a wide one. Pressing it shows it larger. */
 function Portrait({ src, thumb }: { src: string; thumb: string | null }) {
   const [large, setLarge] = useState(false)
   const style = thumb ? ({ '--thumb': `url("${asset(thumb)}")` } as CSSProperties) : undefined
