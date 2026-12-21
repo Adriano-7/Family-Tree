@@ -213,9 +213,11 @@ function Scene({
 
     if (target) {
       framed.current = null
-      // Face the person straight on.
+      // Straight on, never from above: a tilted camera makes the upright lines lean. The middle of
+      // the view is a little below the person, to leave room for their name.
       const [x, y, z] = target
-      void camera.setLookAt(x, y + 0.8, z + FOCUS_DISTANCE, x, y - 0.6, z, animate)
+      const middle = y - 0.6
+      void camera.setLookAt(x, middle, z + FOCUS_DISTANCE, x, middle, z, animate)
       void camera.setFocalOffset(panelBeside ? PANEL_OFFSET : 0, 0, 0, animate)
     } else {
       if (requested ? requested.target === 'home' : arriving) frameStart(animate)
