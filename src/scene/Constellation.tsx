@@ -1,11 +1,22 @@
 import { CameraControls, CameraControlsImpl } from '@react-three/drei'
-import { addEffect, Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { addEffect, Canvas, useFrame, useThree } from '@react-three/fiber'
+import {
+  type RefObject,
+  useEffect,
+  useEffectEvent,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
 import * as THREE from 'three'
 import { type Graph, lineage } from '../data/graph'
 import { preload } from '../ui/preload'
+import { FOV, frameEverybody, frameGroup, isTooBig, TAN } from './framing'
 import type { Layout } from './layout'
 import { Links } from './Links'
+import { Minimap, type MinimapHandle } from './Minimap'
 import { type Labels, PersonNode } from './PersonNode'
 import { useFontsReady } from './useFontsReady'
 import { useTrackpadZoom } from './useTrackpadZoom'
@@ -28,6 +39,8 @@ interface Props {
   onSelect: (id: string) => void
   /** Who the camera starts on; empty to start on everybody on show. */
   startIds: string[]
+  /** Whoever the view is about: a tree too big to be seen at once is seen around them. */
+  aroundId: string | null
   /** Who the camera takes in when another view is chosen; empty for everybody on show. */
   changeIds: string[]
   /** Changes when another view is chosen. */
@@ -46,15 +59,8 @@ const SKY = '#000000'
 const OLDEST = new THREE.Color('#ffb98a')
 const MIDDLE = new THREE.Color('#fff3e4')
 const YOUNGEST = new THREE.Color('#bcd6ff')
-const FOV = 45
 /** How far from the person the camera stops when somebody is opened. */
 const FOCUS_DISTANCE = 13
-/** The closest the camera comes when it frames a group of people. */
-const CLOSEST_FRAME = 16
-/** Room around the people framed, sideways and up and down. */
-const FRAME_MARGIN = { x: 3.5, y: 3.2 }
-/** The least room a star needs above it, and below it with its name and years. */
-const STAR_ROOM = { above: 1.4, below: 2.4 }
 /** How far the person opened is moved left, to stay clear of the panel beside the tree. */
 const PANEL_OFFSET = 3
 /** A frame that took longer than this followed a pause, and is counted as a usual one. */
@@ -85,22 +91,44 @@ function useSteadyClock() {
   )
 }
 
+/** Looks at another part of the tree, from as far as now. */
+type Mover = (x: number, y: number, jump: boolean) => void
+
+function subscribeToSize(notify: () => void) {
+  window.addEventListener('resize', notify)
+  return () => window.removeEventListener('resize', notify)
+}
+
+/** Whether the tree does not fit in the window (which the sky fills) at a size that can be read. */
+function useTooBig({ positions }: Layout): boolean {
+  const all = useMemo(() => [...positions.values()], [positions])
+  return useSyncExternalStore(subscribeToSize, () => isTooBig(all, window.innerWidth, window.innerHeight))
+}
+
 /** The family tree as a sky of stars. Waits for the fonts the names are painted in. */
 export default function Constellation(props: Props) {
   const fontsReady = useFontsReady()
+  const minimap = useRef<MinimapHandle>(null)
+  const mover = useRef<Mover>(null)
+  const tooBig = useTooBig(props.layout)
   if (!fontsReady) return null
   return (
-    <Canvas
-      className="sky"
-      // Drawn only when something moves (see useSteadyClock): a still sky costs nothing.
-      frameloop="demand"
-      dpr={[1, 2]}
-      camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 0, 60] }}
-      gl={{ antialias: true }}
-      aria-hidden="true"
-    >
-      <Scene {...props} />
-    </Canvas>
+    <>
+      <Canvas
+        className="sky"
+        // Drawn only when something moves (see useSteadyClock): a still sky costs nothing.
+        frameloop="demand"
+        dpr={[1, 2]}
+        camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 0, 60] }}
+        gl={{ antialias: true }}
+        aria-hidden="true"
+      >
+        <Scene {...props} minimap={minimap} mover={mover} />
+      </Canvas>
+      {tooBig && (
+        <Minimap ref={minimap} layout={props.layout} aroundId={props.aroundId} onMove={(...to) => mover.current?.(...to)} />
+      )}
+    </>
   )
 }
 
@@ -112,6 +140,7 @@ function Scene({
   selectedId,
   onSelect,
   startIds,
+  aroundId,
   changeIds,
   viewKey,
   cameraRequest,
@@ -119,7 +148,9 @@ function Scene({
   labels,
   reducedMotion,
   panelBeside,
-}: Props) {
+  minimap,
+  mover,
+}: Props & { minimap: RefObject<MinimapHandle | null>; mover: RefObject<Mover | null> }) {
   const controls = useRef<CameraControlsImpl>(null)
   const [hoverId, setHoverId] = useState<string | null>(null)
   const size = useThree((s) => s.size)
@@ -170,35 +201,38 @@ function Scene({
   const frame = useEffectEvent((ids: string[], animate: boolean) => {
     framed.current = ids
     const spots = ids.map((id) => positions.get(id)).filter((p) => p !== undefined)
-    const all = spots.length ? spots : [...positions.values()]
+    const all = [...positions.values()]
     if (!all.length) return
-    const xs = all.map((p) => p[0])
-    const ys = all.map((p) => p[1])
-    const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-    const tan = Math.tan(THREE.MathUtils.degToRad(FOV / 2))
-    // The people go in the part of the view that the controls leave free.
     const { width, height } = size
     const covered = inset()
-    const free = Math.max(0.4, 1 - (covered.top + covered.bottom) / height)
-    const distance = Math.max(
-      CLOSEST_FRAME,
-      ((right - left) / 2 + FRAME_MARGIN.x) / (tan * (width / height)),
-      ((top - bottom) / 2 + FRAME_MARGIN.y) / (tan * free),
-    )
-    const x = (left + right) / 2
-    // Whoever stands just above them would be cut by the controls at the top: when there is room to
-    // spare, the people framed go lower, so the row above is seen whole too.
-    const half = distance * tan * free
-    const reach = distance * tan * (width / height)
-    const above = Math.min(...[...positions.values()].filter((p) => p[1] > top && Math.abs(p[0] - x) < reach).map((p) => p[1]))
-    const lowest = bottom - STAR_ROOM.below + half
-    const wanted = above + STAR_ROOM.above - half
-    const middle = wanted <= lowest ? Math.max((top + bottom) / 2, wanted) : (top + bottom) / 2
-    const y = middle + ((covered.top - covered.bottom) / height) * distance * tan
+    // A big tree is seen in part, above the map of it all.
+    const bottom = minimap.current ? height - minimap.current.top() : covered.bottom
+    const { x, y, distance } = spots.length
+      ? frameGroup(spots, all, { width, height, ...covered })
+      : frameEverybody(all, (aroundId && positions.get(aroundId)) || null, { width, height, top: covered.top, bottom })
     void controls.current?.setLookAt(x, y, distance, x, y, 0, animate)
   })
   const frameStart = useEffectEvent((animate: boolean) => frame(startIds, animate))
   const frameChange = useEffectEvent((animate: boolean) => frame(changeIds, animate))
+
+  useImperativeHandle(
+    mover,
+    () => (x, y, jump) => {
+      const camera = controls.current
+      if (!camera) return
+      framed.current = null
+      // When every generation is in view already, the map only moves sideways.
+      const ys = [...positions.values()].map((p) => p[1])
+      const seen = 2 * camera.distance * TAN
+      const now = camera.getTarget(new THREE.Vector3())
+      const height = Math.max(...ys) - Math.min(...ys) > seen * 0.8 ? y : now.y
+      void camera.moveTo(x, height, 0, jump && !reducedMotion)
+    },
+    [positions, reducedMotion],
+  )
+  useFrame(({ camera }) =>
+    minimap.current?.mark({ x: camera.position.x, y: camera.position.y, distance: camera.position.z }, size.width, size.height),
+  )
 
   // The household the visit starts on, on arrival; the household or everybody on request; the new
   // tree when another view is chosen. Whoever is opened, the camera flies to them.

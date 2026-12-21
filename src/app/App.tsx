@@ -103,6 +103,7 @@ export default function App() {
             selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
             onSelect={pick}
             startIds={view.startIds}
+            aroundId={view.center?.person.id ?? null}
             // Somebody looking for a second person begins around the first: everybody at once is too small to tell apart.
             changeIds={view.relatingFrom ? view.startIds : EVERYBODY}
             viewKey={view.key}

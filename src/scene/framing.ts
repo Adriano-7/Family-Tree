@@ -1,0 +1,109 @@
+/** Where the camera goes to take in some people, as plain sums: it always looks at the chart straight on. */
+import type { Vec3 } from './layout'
+
+export const FOV = 45
+/** Half the height of the view, for each unit of distance. */
+export const TAN = Math.tan(((FOV / 2) * Math.PI) / 180)
+/** Across a star, in the units of the chart. */
+const STAR = 1.8
+/** The closest the camera comes when it frames a group of people. */
+const CLOSEST = 16
+/** Room around the people framed, sideways and up and down. */
+const MARGIN = { x: 3.5, y: 3.2 }
+/** The least room a star needs above it, and below it with its name and years. */
+const STAR_ROOM = { above: 1.4, below: 2.4 }
+/** The size of a star, in pixels, at which a face can be recognised and a name read. */
+const READABLE = 26
+/** Stars may be this much smaller when that lets every generation be seen at once. */
+const STILL_READABLE = 20
+
+/** The window, and how much of it the controls cover at the top and at the bottom, in pixels. */
+export interface Frame {
+  width: number
+  height: number
+  top: number
+  bottom: number
+}
+
+/** What the camera looks at, and from how far. */
+export interface View {
+  x: number
+  y: number
+  distance: number
+}
+
+const boxOf = (spots: Vec3[]) => {
+  const xs = spots.map((p) => p[0])
+  const ys = spots.map((p) => p[1])
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) }
+}
+
+/** The part of the height that the controls leave free. */
+const freeOf = ({ height, top, bottom }: Frame) => Math.max(0.4, 1 - (top + bottom) / height)
+
+/** How far to be to see all of these people: for the width they take, and for the height. */
+function distancesFor(spots: Vec3[], frame: Frame) {
+  const { left, right, bottom, top } = boxOf(spots)
+  return {
+    across: ((right - left) / 2 + MARGIN.x) / (TAN * (frame.width / frame.height)),
+    upright: ((top - bottom) / 2 + MARGIN.y) / (TAN * freeOf(frame)),
+  }
+}
+
+/** How big a star looks from this far, in pixels; and how far to be for it to look this big. */
+export const starSize = (distance: number, height: number) => (STAR * height) / (2 * TAN * distance)
+const distanceForStar = (pixels: number, height: number) => (STAR * height) / (2 * TAN * pixels)
+
+/** Moves the middle of the view so that `y` lands in the middle of what the controls leave free. */
+const clearOfControls = (y: number, distance: number, { height, top, bottom }: Frame) =>
+  y + ((top - bottom) / height) * distance * TAN
+
+/** Takes in a few people, from just far enough to see them all. */
+export function frameGroup(spots: Vec3[], all: Vec3[], frame: Frame): View {
+  const { left, right, bottom, top } = boxOf(spots)
+  const { across, upright } = distancesFor(spots, frame)
+  const distance = Math.max(CLOSEST, across, upright)
+  const x = (left + right) / 2
+  // Whoever stands just above them would be cut by the controls at the top: when there is room to
+  // spare, the people framed go lower, so the row above is seen whole too.
+  const half = distance * TAN * freeOf(frame)
+  const reach = distance * TAN * (frame.width / frame.height)
+  const above = Math.min(...all.filter((p) => p[1] > top && Math.abs(p[0] - x) < reach).map((p) => p[1]))
+  const wanted = above + STAR_ROOM.above - half
+  const middle = (top + bottom) / 2
+  const y = wanted <= bottom - STAR_ROOM.below + half ? Math.max(middle, wanted) : middle
+  return { x, y: clearOfControls(y, distance, frame), distance }
+}
+
+/**
+ * Takes in everybody, but from no further than faces can be recognised. A tree too big for that is
+ * seen in part, around one person, without going past its edges.
+ */
+export function frameEverybody(all: Vec3[], around: Vec3 | null, frame: Frame): View {
+  const { left, right, bottom, top } = boxOf(all)
+  const { across, upright } = distancesFor(all, frame)
+  const furthest = Math.max(
+    distanceForStar(READABLE, frame.height),
+    Math.min(upright, distanceForStar(STILL_READABLE, frame.height)),
+  )
+  const distance = Math.min(Math.max(CLOSEST, across, upright), Math.max(CLOSEST, furthest))
+  /** As close to `wanted` as the edges allow; the middle when everything fits. */
+  const within = (wanted: number, low: number, high: number, half: number) =>
+    high - low <= 2 * half ? (low + high) / 2 : Math.min(Math.max(wanted, low + half), high - half)
+  const halfHeight = distance * TAN
+  const x = within(
+    around?.[0] ?? (left + right) / 2,
+    left - MARGIN.x,
+    right + MARGIN.x,
+    halfHeight * (frame.width / frame.height),
+  )
+  const y = within(around?.[1] ?? (top + bottom) / 2, bottom - MARGIN.y, top + MARGIN.y, halfHeight * freeOf(frame))
+  return { x, y: clearOfControls(y, distance, frame), distance }
+}
+
+/** Whether a tree is too big to be seen all at once with faces that can be recognised. */
+export function isTooBig(all: Vec3[], width: number, height: number): boolean {
+  if (!all.length || !width || !height) return false
+  const { across, upright } = distancesFor(all, { width, height, top: 0, bottom: 0 })
+  return starSize(Math.max(across, upright), height) < STILL_READABLE
+}

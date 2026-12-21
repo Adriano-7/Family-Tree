@@ -428,6 +428,67 @@ button {
   color: var(--paper);
 }
 
+/* The whole tree in small, above the dock: only there when it does not all fit on screen. */
+.minimap {
+  position: absolute;
+  left: 50%;
+  bottom: 5.4rem;
+  z-index: 2;
+  /* As wide as the tree is, for a height of 3.25rem, as far as there is room. */
+  width: min(3.25rem * var(--shape), 32rem, 100% - 1.5rem);
+  padding: 0.3rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 10px;
+  background: rgb(22 22 24 / 0.92);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  touch-action: none;
+  transform: translateX(-50%);
+  transition:
+    opacity 0.25s,
+    left 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.minimap[data-shown] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.minimap svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--shape);
+}
+
+.minimap path,
+.minimap rect {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.minimap .lines {
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 0.75px;
+}
+
+.minimap .stars {
+  stroke: var(--paper);
+  stroke-width: 3px;
+  stroke-linecap: round;
+}
+
+.minimap .around {
+  stroke: var(--warm);
+  stroke-width: 6px;
+}
+
+.minimap rect {
+  fill: rgb(255 255 255 / 0.1);
+  stroke: var(--paper);
+  stroke-width: 1.5px;
+}
+
 /* What to write under each star. */
 .menu {
   position: absolute;
@@ -1880,6 +1941,7 @@ button:disabled {
 @media (min-width: 900px) {
   /* Stay in the middle of what the person panel leaves free. */
   .with-panel .dock,
+  .with-panel .minimap,
   .with-panel .menu {
     left: calc((100% - 27rem) / 2);
   }
