@@ -91,9 +91,9 @@ const KEY_MOVE_SAVE = 700
 
 /**
  * A photo with the people in it: a square around each face that is known, with their name. Out
- * of tagging the squares show only under the pointer (or after a tap, on a touch screen) and lead
- * to the person; in tagging, faces are looked for, and squares can be named, drawn, moved and
- * resized.
+ * of tagging only the names show, under the pointer (or after a tap, on a touch screen), with a
+ * square just around the face pointed at, and they lead to the person; in tagging, faces are looked
+ * for, and squares can be named, drawn, moved and resized.
  */
 export function PhotoFaces({
   src,
