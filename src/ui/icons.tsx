@@ -30,6 +30,34 @@ export const WholeTreeIcon = () => (
   </Icon>
 )
 
+/** Somebody with the people around them. */
+export const FamilyIcon = () => (
+  <Icon>
+    <circle cx="7" cy="7" r="2.6" />
+    <path d="M2.5 16c.3-2.8 2-4.3 4.5-4.3s4.2 1.5 4.5 4.3" />
+    <path d="M12.5 4.7a2.5 2.5 0 0 1 0 4.7M14 12c2 .4 3.2 1.8 3.5 4" />
+  </Icon>
+)
+
+/** One above the other: ancestors, the person, descendants. */
+export const LineIcon = () => (
+  <Icon>
+    <circle cx="10" cy="3.8" r="1.8" />
+    <circle cx="10" cy="10" r="1.8" />
+    <circle cx="10" cy="16.2" r="1.8" />
+    <path d="M10 5.6v2.6M10 11.8v2.6" />
+  </Icon>
+)
+
+/** Two people and the way between them. */
+export const RelationIcon = () => (
+  <Icon>
+    <circle cx="4.5" cy="13.5" r="2.2" />
+    <circle cx="15.5" cy="13.5" r="2.2" />
+    <path d="M4.5 11.3V6h11v5.3" />
+  </Icon>
+)
+
 export const PlusIcon = () => (
   <Icon>
     <path d="M10 4v12M4 10h12" />

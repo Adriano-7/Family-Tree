@@ -471,10 +471,6 @@ button {
   opacity: 1;
 }
 
-.person-views {
-  margin-top: 0.8rem;
-}
-
 /* ---- how far from somebody to look ---------------------------------------- */
 
 .slider {
@@ -608,6 +604,39 @@ button {
 
 .person-sides {
   margin-top: 0.8rem;
+}
+
+/* ---- ways to see somebody in the tree, in their panel -------------------- */
+
+.panel .person-views h3 {
+  margin-top: 1.5rem;
+}
+
+.person-views div {
+  display: grid;
+  /* As wide as their words need, sharing what is left: the last one is the longest. */
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+}
+
+.person-views button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.35rem;
+  min-height: 3.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.09);
+  color: var(--paper);
+  font-size: 0.82rem;
+  line-height: 1.2;
+  transition: background-color 0.15s;
+}
+
+.person-views button:hover {
+  background: rgb(255 255 255 / 0.16);
 }
 
 /* ---- buttons ------------------------------------------------------------ */

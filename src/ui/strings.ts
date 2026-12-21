@@ -38,11 +38,13 @@ export const strings = {
   trialReset: 'Descartar',
 
   // A closer look: a direct line, a whole family, or how two people are related
+  showInTree: 'Ver na árvore',
   showLine: 'Linhagem',
   showLineHelp: 'Ver só os antepassados e os descendentes desta pessoa',
   showFamily: 'Família',
   showFamilyHelp: 'Ver todos os familiares desta pessoa (e partilhar a ligação)',
   showRelation: 'Parentesco com…',
+  showRelationHelp: 'Escolher outra pessoa e ver o que são uma à outra',
   lineOf: (name: string) => `Linhagem de ${name}`,
   familyOf: (name: string) => `Família de ${name}`,
   relationPick: 'escolha alguém',

@@ -10,6 +10,7 @@ import { renderBio } from './bio'
 import { asset, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
 import { useEscapeKey } from './hooks'
+import { FamilyIcon, LineIcon, RelationIcon } from './icons'
 import { strings } from './strings'
 
 interface Props {
@@ -106,17 +107,23 @@ export function PersonPanel({
             ))}
           </div>
         )}
-        <div className="chips person-views">
-          <button type="button" className="chip" title={strings.showFamilyHelp} onClick={onShowFamily}>
-            {strings.showFamily}
-          </button>
-          <button type="button" className="chip" title={strings.showLineHelp} onClick={onShowLine}>
-            {strings.showLine}
-          </button>
-          <button type="button" className="chip" onClick={onRelate}>
-            {strings.showRelation}
-          </button>
-        </div>
+        <section className="person-views" aria-labelledby="person-views">
+          <h3 id="person-views">{strings.showInTree}</h3>
+          <div>
+            <button type="button" title={strings.showFamilyHelp} onClick={onShowFamily}>
+              <FamilyIcon />
+              {strings.showFamily}
+            </button>
+            <button type="button" title={strings.showLineHelp} onClick={onShowLine}>
+              <LineIcon />
+              {strings.showLine}
+            </button>
+            <button type="button" title={strings.showRelationHelp} onClick={onRelate}>
+              <RelationIcon />
+              {strings.showRelation}
+            </button>
+          </div>
+        </section>
         {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
         {/* Always there, so a photo stays open when its last person is taken out of it. Starts afresh for each person. */}
         <Gallery key={`photos:${id}`} images={photos} graph={graph} onEditPhoto={onEditPhoto} />
