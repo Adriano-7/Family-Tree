@@ -1154,6 +1154,10 @@ button:disabled {
   background: #000;
 }
 
+.save-bar p {
+  flex-basis: 100%;
+}
+
 .danger {
   margin-top: 1.5rem;
 }

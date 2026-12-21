@@ -7,11 +7,12 @@ import type { Store } from '../../data/store'
 import type { Person } from '../../data/types'
 import { errorMessage } from '../errors'
 import { asset } from '../format'
-import { useEscapeKey, usePreviewUrls } from '../hooks'
+import { useEscapeKey, useLeaveWarning, usePreviewUrls } from '../hooks'
 import { PeoplePicker } from '../PeoplePicker'
 import { closeRelatives } from '../photo/suggest'
 import { strings } from '../strings'
 import { DeleteSection } from './DeleteSection'
+import { DiscardQuestion } from './DiscardQuestion'
 import { FamiliesField } from './FamiliesField'
 import { TextAreaField, TextField } from './fields'
 import {
@@ -48,14 +49,18 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
   const isNew = !person.id
   const [form, setForm] = useState(() => initialForm(graph, person))
   const [changed, setChanged] = useState(false)
+  /** Asking whether to throw the changes away. */
+  const [leaving, setLeaving] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const preview = usePreviewUrls()
   const nameInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => nameInput.current?.focus(), [])
-  // Escape only leaves a form nothing was changed in: it must not throw work away.
-  useEscapeKey(onCancel, !busy && !changed)
+  // Work is never thrown away without asking, whether by Cancel, Escape or closing the page.
+  const leave = () => (changed ? setLeaving(true) : onCancel())
+  useEscapeKey(leave, !busy && !leaving)
+  useLeaveWarning(changed || busy)
 
   const update = (change: Partial<PersonForm> | ((current: PersonForm) => Partial<PersonForm>)) => {
     setForm((current) => ({ ...current, ...(typeof change === 'function' ? change(current) : change) }))
@@ -259,14 +264,18 @@ export function PersonEditor({ graph, store, person, sideNames, onSave, onCancel
           </p>
         )}
 
-        <div className="actions save-bar">
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? strings.saving : strings.save}
-          </button>
-          <button type="button" className="button" onClick={onCancel} disabled={busy}>
-            {strings.cancel}
-          </button>
-        </div>
+        {leaving ? (
+          <DiscardQuestion onDiscard={onCancel} onKeep={() => setLeaving(false)} />
+        ) : (
+          <div className="actions save-bar">
+            <button type="submit" className="primary" disabled={busy}>
+              {busy ? strings.saving : strings.save}
+            </button>
+            <button type="button" className="button" onClick={leave} disabled={busy}>
+              {strings.cancel}
+            </button>
+          </div>
+        )}
 
         {onDelete && <DeleteSection name={person.name} busy={busy} onConfirm={() => void attempt(onDelete)} />}
       </form>

@@ -77,6 +77,16 @@ export function useEscapeKey(onEscape: () => void, enabled = true) {
   }, [onEscape, enabled])
 }
 
+/** While `enabled`, the browser asks before the page is closed or reloaded. */
+export function useLeaveWarning(enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [enabled])
+}
+
 /** Makes `blob:` addresses to preview pictures before they are uploaded, and frees them all when the component goes. */
 export function usePreviewUrls(): (blob: Blob) => string {
   const made = useRef<string[]>([])
