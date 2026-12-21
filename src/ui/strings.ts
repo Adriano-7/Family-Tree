@@ -55,6 +55,8 @@ export const strings = {
 
   // Person panel
   close: 'Fechar',
+  resizeSheet: 'Aumentar ou reduzir a ficha',
+  enlargePortrait: 'Ver o retrato em grande',
   sides: 'Lados da família',
   showSide: (name: string) => `Ver só o lado ${name}`,
   knownAs: (name: string) => `conhecido(a) por ${name}`,

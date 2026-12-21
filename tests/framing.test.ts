@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { type Frame, frameEverybody, frameGroup, isTooBig, starSize, TAN, type View } from '../src/scene/framing'
+import { type Frame, frameEverybody, frameGroup, framePerson, isTooBig, starSize, TAN, type View } from '../src/scene/framing'
 import type { Vec3 } from '../src/scene/layout'
 
 const phone: Frame = { width: 390, height: 844, top: 150, bottom: 130 }
@@ -80,6 +80,22 @@ describe('frameGroup', () => {
     expect(onScreen(grandparents[0], withMore, tall).y).toBeGreaterThan(tall.top)
     const short = { ...tall, height: 600 }
     expect(frameGroup(group, [...group, ...grandparents], short)).toEqual(frameGroup(group, group, short))
+  })
+})
+
+describe('framePerson', () => {
+  it('puts the person and their name between the controls and the sheet', () => {
+    for (const frame of [
+      { width: 390, height: 844, top: 135, bottom: 439 },
+      { width: 360, height: 640, top: 135, bottom: 333 },
+    ]) {
+      const view = framePerson([12, 7, 0], frame)
+      const scale = frame.height / (2 * TAN * view.distance)
+      const { x, y } = onScreen([12, 7, 0], view, frame)
+      expect(x).toBeCloseTo(frame.width / 2)
+      expect(y - 1.2 * scale).toBeGreaterThan(frame.top)
+      expect(y + 2.8 * scale).toBeLessThan(frame.height - frame.bottom)
+    }
   })
 })
 

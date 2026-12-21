@@ -13,7 +13,8 @@ import {
 import * as THREE from 'three'
 import { type Graph, lineage } from '../data/graph'
 import { preload } from '../ui/preload'
-import { FOV, frameEverybody, frameGroup, isTooBig, TAN } from './framing'
+import { SHEET } from '../ui/useSheet'
+import { FOV, frameEverybody, frameGroup, framePerson, isTooBig, TAN } from './framing'
 import type { Layout } from './layout'
 import { Links } from './Links'
 import { Minimap, type MinimapHandle } from './Minimap'
@@ -52,6 +53,8 @@ interface Props {
   reducedMotion: boolean
   /** True when the person panel covers the right side of a wide screen. */
   panelBeside: boolean
+  /** True on a narrow screen, where the person panel is a sheet over the bottom of the tree. */
+  panelBelow: boolean
 }
 
 const SKY = '#000000'
@@ -148,6 +151,7 @@ function Scene({
   labels,
   reducedMotion,
   panelBeside,
+  panelBelow,
   minimap,
   mover,
 }: Props & { minimap: RefObject<MinimapHandle | null>; mover: RefObject<Mover | null> }) {
@@ -196,10 +200,13 @@ function Scene({
 
   /** The people last framed, until the visitor moves the view or opens somebody: kept framed as the window changes size. */
   const framed = useRef<string[] | null>(null)
+  /** The person last flown to, until the visitor moves the view: kept in place as the window changes size. */
+  const faced = useRef<string | null>(null)
 
   /** Faces these people (everybody on show when none are given) from just far enough to see them all. */
   const frame = useEffectEvent((ids: string[], animate: boolean) => {
     framed.current = ids
+    faced.current = null
     const spots = ids.map((id) => positions.get(id)).filter((p) => p !== undefined)
     const all = [...positions.values()]
     if (!all.length) return
@@ -212,6 +219,20 @@ function Scene({
       : frameEverybody(all, (aroundId && positions.get(aroundId)) || null, { width, height, top: covered.top, bottom })
     void controls.current?.setLookAt(x, y, distance, x, y, 0, animate)
   })
+  /** Faces whoever is open: straight on, never from above, as a tilted camera makes the upright lines lean. */
+  const face = useEffectEvent((id: string, animate: boolean) => {
+    const target = positions.get(id)
+    if (!target) return
+    framed.current = null
+    faced.current = id
+    const { width, height } = size
+    // The middle of the view is a little below the person, to leave room for their name.
+    const { x, y, distance } = panelBelow
+      ? framePerson(target, { width, height, top: inset().top, bottom: height * SHEET })
+      : { x: target[0], y: target[1] - 0.6, distance: FOCUS_DISTANCE }
+    void controls.current?.setLookAt(x, y, distance, x, y, 0, animate)
+    void controls.current?.setFocalOffset(panelBeside ? PANEL_OFFSET : 0, 0, 0, animate)
+  })
   const frameStart = useEffectEvent((animate: boolean) => frame(startIds, animate))
   const frameChange = useEffectEvent((animate: boolean) => frame(changeIds, animate))
 
@@ -221,6 +242,7 @@ function Scene({
       const camera = controls.current
       if (!camera) return
       framed.current = null
+      faced.current = null
       // When every generation is in view already, the map only moves sideways.
       const ys = [...positions.values()].map((p) => p[1])
       const seen = 2 * camera.distance * TAN
@@ -238,38 +260,34 @@ function Scene({
   // tree when another view is chosen. Whoever is opened, the camera flies to them.
   const started = useRef(false)
   const last = useRef({ cameraRequest, viewKey })
-  useEffect(() => {
-    const camera = controls.current
-    if (!camera) return
-    const arriving = !started.current
-    const animate = !arriving && !reducedMotion
-    // On arrival, one made before the sky was ready still counts.
-    const requested = arriving || last.current.cameraRequest !== cameraRequest ? cameraRequest : null
-    const viewChanged = last.current.viewKey !== viewKey
-    last.current = { cameraRequest, viewKey }
-    const target = selectedId ? positions.get(selectedId) : undefined
-
-    if (target) {
-      framed.current = null
-      // Straight on, never from above: a tilted camera makes the upright lines lean. The middle of
-      // the view is a little below the person, to leave room for their name.
-      const [x, y, z] = target
-      const middle = y - 0.6
-      void camera.setLookAt(x, middle, z + FOCUS_DISTANCE, x, middle, z, animate)
-      void camera.setFocalOffset(panelBeside ? PANEL_OFFSET : 0, 0, 0, animate)
-    } else {
-      if (requested ? requested.target === 'home' : arriving) frameStart(animate)
-      else if (requested) frame([], animate)
-      else if (viewChanged) frameChange(animate)
-      void camera.setFocalOffset(0, 0, 0, animate)
-    }
-    started.current = true
-  }, [selectedId, positions, reducedMotion, panelBeside, cameraRequest, viewKey])
+  useEffect(
+    () => {
+      const camera = controls.current
+      if (!camera) return
+      const arriving = !started.current
+      const animate = !arriving && !reducedMotion
+      // On arrival, one made before the sky was ready still counts.
+      const requested = arriving || last.current.cameraRequest !== cameraRequest ? cameraRequest : null
+      const viewChanged = last.current.viewKey !== viewKey
+      last.current = { cameraRequest, viewKey }
+      if (selectedId && positions.has(selectedId)) face(selectedId, animate)
+      else {
+        if (requested ? requested.target === 'home' : arriving) frameStart(animate)
+        else if (requested) frame([], animate)
+        else if (viewChanged) frameChange(animate)
+        void camera.setFocalOffset(0, 0, 0, animate)
+      }
+      started.current = true
+    },
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs again when the panel moves, which changes where the person goes
+    [selectedId, positions, reducedMotion, panelBeside, panelBelow, cameraRequest, viewKey],
+  )
 
   // The framing depends on the size of the window (measured a moment after arrival, and on every resize).
   useEffect(
     () => {
       if (framed.current) frame(framed.current, false)
+      else if (faced.current) face(faced.current, false)
     },
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs again whenever the size changes
     [size.width, size.height],
@@ -301,7 +319,10 @@ function Scene({
         smoothTime={0.35}
         draggingSmoothTime={0.08}
         dollyToCursor
-        onControlStart={() => (framed.current = null)}
+        onControlStart={() => {
+          framed.current = null
+          faced.current = null
+        }}
         mouseButtons={PAN_WITH_MOUSE}
         touches={PAN_WITH_TOUCH}
       />

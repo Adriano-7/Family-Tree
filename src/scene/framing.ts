@@ -75,6 +75,17 @@ export function frameGroup(spots: Vec3[], all: Vec3[], frame: Frame): View {
   return { x, y: clearOfControls(y, distance, frame), distance }
 }
 
+/** Room for one person who is open, with their name and years: from the middle of the star. */
+const PERSON_ROOM = { above: 1.7, below: 3.1 }
+
+/** Takes in one person, in the part of the view between the controls above and the sheet below. */
+export function framePerson([x, y]: Vec3, frame: Frame): View {
+  const free = Math.max(0.2, 1 - (frame.top + frame.bottom) / frame.height)
+  const distance = (PERSON_ROOM.above + PERSON_ROOM.below) / (2 * TAN * free)
+  const middle = y + (PERSON_ROOM.above - PERSON_ROOM.below) / 2
+  return { x, y: clearOfControls(middle, distance, frame), distance }
+}
+
 /**
  * Takes in everybody, but from no further than faces can be recognised. A tree too big for that is
  * seen in part, around one person, without going past its edges.

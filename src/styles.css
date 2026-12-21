@@ -779,6 +779,13 @@ button:disabled {
   outline: none;
 }
 
+@keyframes sheet-in {
+  from {
+    transform: translateY(40%);
+    opacity: 0;
+  }
+}
+
 @keyframes panel-in {
   from {
     transform: translateX(2.5rem);
@@ -832,6 +839,14 @@ button:disabled {
 
 .panel-body {
   padding: 1.75rem 1.75rem 3rem;
+}
+
+.person-names {
+  padding: 1.75rem 1.75rem 0;
+}
+
+.person .panel-body {
+  padding-top: 0;
 }
 
 .panel h2 {
@@ -1977,6 +1992,94 @@ button:disabled {
 
   .panel-body {
     padding: 1.4rem 1.25rem 3rem;
+  }
+
+  /* A person opens in a sheet over the lower part of the tree. The panel itself is only what
+     scrolls (see useSheet): it lets touches through to the tree, and the sheet takes them. */
+  .panel.person {
+    background: none;
+    backdrop-filter: none;
+    pointer-events: none;
+    scrollbar-width: none;
+    animation-name: sheet-in;
+  }
+
+  .sheet-space {
+    height: 100%;
+  }
+
+  .sheet {
+    position: relative;
+    min-height: var(--sheet);
+    border-top: 1px solid var(--line);
+    border-radius: 20px 20px 0 0;
+    background: #0c0c0d;
+    box-shadow: 0 -10px 40px rgb(0 0 0 / 0.7);
+    pointer-events: auto;
+  }
+
+  .sheet .grab {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 6rem;
+    height: 2.75rem;
+    padding: 0;
+    border: 0;
+    background: none;
+    transform: translateX(-50%);
+  }
+
+  .sheet .grab::before {
+    content: '';
+    position: absolute;
+    top: 0.6rem;
+    left: calc(50% - 1.25rem);
+    width: 2.5rem;
+    height: 0.3rem;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.3);
+  }
+
+  .person header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem;
+    clear: both;
+    padding: 0.4rem 1.25rem 0;
+  }
+
+  .person-names {
+    flex: 1;
+    min-width: 11rem;
+    padding: 0;
+  }
+
+  .panel.person h2 {
+    font-size: 1.45rem;
+  }
+
+  button.portrait {
+    flex: none;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+  }
+
+  button.portrait.small {
+    width: 5.5rem;
+  }
+
+  .portrait.small img {
+    height: 6.9rem;
+  }
+
+  /* What the search finds stops short of the sheet. */
+  .with-panel .search ul {
+    max-height: 26vh;
   }
 
   .save-bar {

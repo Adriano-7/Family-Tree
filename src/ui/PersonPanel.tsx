@@ -9,9 +9,10 @@ import { Avatar } from './Avatar'
 import { renderBio } from './bio'
 import { asset, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
-import { useEscapeKey } from './hooks'
+import { useEscapeKey, useMediaQuery, WIDE_SCREEN } from './hooks'
 import { FamilyIcon, LineIcon, RelationIcon } from './icons'
 import { strings } from './strings'
+import { SHEET, useSheet } from './useSheet'
 
 interface Props {
   graph: Graph
@@ -53,11 +54,14 @@ export function PersonPanel({
   const panel = useRef<HTMLElement>(null)
   const id = person.id
 
-  // Each person opens at the top, with the keyboard in the panel.
+  // Beside the tree on a wide screen; on a narrow one, a sheet that leaves some of the tree in sight.
+  const sheet = !useMediaQuery(WIDE_SCREEN)
+  const toggleSheet = useSheet(panel, sheet, id, onClose)
+
+  // Each person opens with the keyboard in the panel (and at the top: see useSheet).
   useEffect(
     () => {
       panel.current?.focus({ preventScroll: true })
-      panel.current?.scrollTo(0, 0)
     },
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- runs again for every newly opened person
     [id],
@@ -78,69 +82,103 @@ export function PersonPanel({
   }
 
   return (
-    <aside ref={panel} className="panel" tabIndex={-1} aria-labelledby="person-name">
-      <button type="button" className="close" onClick={onClose}>
-        {strings.close}
-      </button>
-      {person.portrait && (
-        <div
-          // A new box for each portrait: the last person's does not stay on show while this one loads.
-          key={person.portrait}
-          className="portrait"
-          style={person.thumb ? ({ '--thumb': `url("${asset(person.thumb)}")` } as CSSProperties) : undefined}
-        >
-          <img src={asset(person.portrait)} alt="" />
-        </div>
-      )}
-      <div className="panel-body">
-        <h2 id="person-name">{person.name}</h2>
-        {person.nickname && <p className="known-as">{strings.knownAs(person.nickname)}</p>}
-        {(dates || person.birthplace) && (
-          <p className="dates">{[dates, person.birthplace && strings.bornIn(person.birthplace)].filter(Boolean).join(', ')}</p>
-        )}
-        {sides.length > 0 && (
-          <div className="chips person-sides" role="group" aria-label={strings.sides}>
-            {sides.map((name) => (
-              <button key={name} type="button" className="chip" title={strings.showSide(name)} onClick={() => onShowSide(name)}>
-                {name}
+    <aside
+      ref={panel}
+      className="panel person"
+      tabIndex={-1}
+      aria-labelledby="person-name"
+      style={{ '--sheet': `${SHEET * 100}%` } as CSSProperties}
+    >
+      {sheet && <div className="sheet-space" />}
+      <div className="sheet">
+        {sheet && <button type="button" className="grab" aria-label={strings.resizeSheet} onClick={toggleSheet} />}
+        <button type="button" className="close" onClick={onClose}>
+          {strings.close}
+        </button>
+        <header>
+          {/* A new one for each portrait: the last person's does not stay on show while this one loads. */}
+          {person.portrait && <Portrait key={person.portrait} src={person.portrait} thumb={person.thumb} small={sheet} />}
+          <div className="person-names">
+            <h2 id="person-name">{person.name}</h2>
+            {person.nickname && <p className="known-as">{strings.knownAs(person.nickname)}</p>}
+            {(dates || person.birthplace) && (
+              <p className="dates">
+                {[dates, person.birthplace && strings.bornIn(person.birthplace)].filter(Boolean).join(', ')}
+              </p>
+            )}
+          </div>
+        </header>
+        <div className="panel-body">
+          {sides.length > 0 && (
+            <div className="chips person-sides" role="group" aria-label={strings.sides}>
+              {sides.map((name) => (
+                <button key={name} type="button" className="chip" title={strings.showSide(name)} onClick={() => onShowSide(name)}>
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          <section className="person-views" aria-labelledby="person-views">
+            <h3 id="person-views">{strings.showInTree}</h3>
+            <div>
+              <button type="button" title={strings.showFamilyHelp} onClick={onShowFamily}>
+                <FamilyIcon />
+                {strings.showFamily}
               </button>
-            ))}
-          </div>
-        )}
-        <section className="person-views" aria-labelledby="person-views">
-          <h3 id="person-views">{strings.showInTree}</h3>
-          <div>
-            <button type="button" title={strings.showFamilyHelp} onClick={onShowFamily}>
-              <FamilyIcon />
-              {strings.showFamily}
-            </button>
-            <button type="button" title={strings.showLineHelp} onClick={onShowLine}>
-              <LineIcon />
-              {strings.showLine}
-            </button>
-            <button type="button" title={strings.showRelationHelp} onClick={onRelate}>
-              <RelationIcon />
-              {strings.showRelation}
-            </button>
-          </div>
-        </section>
-        {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
-        {/* Always there, so a photo stays open when its last person is taken out of it. Starts afresh for each person. */}
-        <Gallery key={`photos:${id}`} images={photos} graph={graph} onEditPhoto={onEditPhoto} />
-        <Relatives graph={graph} title={strings.parents} ids={person.parents} />
-        <Relatives
-          graph={graph}
-          title={partners.length > 1 ? strings.partners : strings.partner}
-          ids={partners}
-          note={partnerNote}
-        />
-        <Relatives graph={graph} title={strings.children} ids={graph.children.get(id) ?? []} />
-        <Relatives graph={graph} title={strings.siblings} ids={siblings(graph, id)} />
-        <Relatives graph={graph} title={godparents.length > 1 ? strings.godparents : strings.godparent} ids={godparents} />
-        <Relatives graph={graph} title={godchildren.length > 1 ? strings.godchildren : strings.godchild} ids={godchildren} />
-        <EditActions key={id} graph={graph} person={person} onEdit={onEdit} onAdd={onAdd} onLink={onLink} />
+              <button type="button" title={strings.showLineHelp} onClick={onShowLine}>
+                <LineIcon />
+                {strings.showLine}
+              </button>
+              <button type="button" title={strings.showRelationHelp} onClick={onRelate}>
+                <RelationIcon />
+                {strings.showRelation}
+              </button>
+            </div>
+          </section>
+          {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
+          {/* Always there, so a photo stays open when its last person is taken out of it. Starts afresh for each person. */}
+          <Gallery key={`photos:${id}`} images={photos} graph={graph} onEditPhoto={onEditPhoto} />
+          <Relatives graph={graph} title={strings.parents} ids={person.parents} />
+          <Relatives
+            graph={graph}
+            title={partners.length > 1 ? strings.partners : strings.partner}
+            ids={partners}
+            note={partnerNote}
+          />
+          <Relatives graph={graph} title={strings.children} ids={graph.children.get(id) ?? []} />
+          <Relatives graph={graph} title={strings.siblings} ids={siblings(graph, id)} />
+          <Relatives graph={graph} title={godparents.length > 1 ? strings.godparents : strings.godparent} ids={godparents} />
+          <Relatives graph={graph} title={godchildren.length > 1 ? strings.godchildren : strings.godchild} ids={godchildren} />
+          <EditActions key={id} graph={graph} person={person} onEdit={onEdit} onAdd={onAdd} onLink={onLink} />
+        </div>
       </div>
     </aside>
+  )
+}
+
+/** The portrait, across the panel; or `small`, beside the name, until it is tapped. */
+function Portrait({ src, thumb, small }: { src: string; thumb: string | null; small: boolean }) {
+  const [large, setLarge] = useState(false)
+  const style = thumb ? ({ '--thumb': `url("${asset(thumb)}")` } as CSSProperties) : undefined
+  const picture = <img src={asset(src)} alt="" />
+  if (!small) {
+    return (
+      <div className="portrait" style={style}>
+        {picture}
+      </div>
+    )
+  }
+  return (
+    <button
+      type="button"
+      className={large ? 'portrait' : 'portrait small'}
+      style={style}
+      aria-label={strings.enlargePortrait}
+      aria-pressed={large}
+      onClick={() => setLarge(!large)}
+    >
+      {picture}
+    </button>
   )
 }
 

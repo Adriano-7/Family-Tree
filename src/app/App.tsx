@@ -112,6 +112,7 @@ export default function App() {
             labels={labels}
             reducedMotion={reducedMotion}
             panelBeside={wide && (!!selected || !!editing)}
+            panelBelow={!wide}
           />
         </Suspense>
       )}
@@ -171,7 +172,7 @@ export default function App() {
             onLink={(relative, otherId) => tree.link(selected.id, relative, otherId)}
             onShowSide={(name) => {
               chooseSides([name])
-              // On a narrow screen the panel covers the tree: close it so the change can be seen.
+              // On a narrow screen the panel covers much of the tree: close it so the change can be seen.
               if (!wide) select(null)
             }}
             // The panel closes, so the camera takes in the whole view (and, on a phone, it can be seen at all).
