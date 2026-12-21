@@ -37,27 +37,18 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
   }
 
   const derived = useMemo(() => deriveView(graph, state), [graph, state])
-  const { visible, relatable } = derived
+  const { visible } = derived
   if (selectedId && visible && graph.byId.has(selectedId) && !visible.has(selectedId)) setState(WHOLE_TREE)
 
   useEffect(() => {
     if (loaded) writeAddress(addressOf(state))
   }, [loaded, state])
 
-  const { relatingFrom } = state
   const shown = useMemo(() => (visible ? subgraph(graph, visible) : graph), [graph, visible])
   const layout = useMemo(() => computeLayout(shown), [shown])
   const startIds = useMemo(() => startingIds(graph, state, visible, HOME_PERSON), [graph, state, visible])
   const center = useMemo(() => distanceCenter(graph, state, HOME_PERSON), [graph, state])
   const sides = useMemo(() => familySides(graph), [graph])
-  const choosableSides = useMemo(
-    () => (relatingFrom ? sides.filter((side) => side.line.has(relatingFrom)) : sides),
-    [sides, relatingFrom],
-  )
-  const searchable = useMemo(
-    () => (relatable ? graph.people.filter((p) => relatable.has(p.id)) : graph.people),
-    [graph, relatable],
-  )
 
   return {
     /** The choices behind the view, to work out the next one from. */
@@ -75,11 +66,6 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     key: JSON.stringify(state),
     /** Every side of the family. */
     sides,
-    /** The sides that can be chosen: while relating, only those the first person belongs to. */
-    choosableSides,
-    /** Who the search offers: while relating, only who can be picked. */
-    searchable,
-    canPick: (id: string) => !relatable || relatable.has(id) || id === relatingFrom,
 
     show: setState,
     showFocus: (focus: Focus) => setState({ filter: NO_FILTER, focus, relatingFrom: null }),

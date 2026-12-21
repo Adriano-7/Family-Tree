@@ -48,7 +48,8 @@ export const strings = {
   lineOf: (name: string) => `Linhagem de ${name}`,
   familyOf: (name: string) => `Família de ${name}`,
   relationPick: 'escolha alguém',
-  relationIs: (b: string, kin: string, a: string) => `${b} é ${kin} de ${a}`,
+  relationIs: (who: string, links: { kin: string; of: string }[]) =>
+    `${who} é ${links.map(({ kin, of }) => `${kin} de ${of}`).join(', ')}`,
   relationNone: 'Sem ligação conhecida',
   clearFocus: 'Voltar à árvore',
 
@@ -69,7 +70,6 @@ export const strings = {
   godchildren: 'Afilhados',
   separatedNote: 'separados',
   widowedNote: 'viúvo(a)',
-  exPartner: 'ex-companheiro(a)',
   photos: 'Fotografias',
   openPhoto: 'Abrir fotografia',
   previousPhoto: 'Fotografia anterior',

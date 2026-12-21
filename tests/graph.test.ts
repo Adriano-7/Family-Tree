@@ -293,21 +293,25 @@ describe('family sides and filters', () => {
 
     const toUncle = relation(g, 'me', 'uncle')!
     expect([...toUncle.people].sort()).toEqual(['grandma', 'grandpa', 'me', 'mum', 'uncle'])
-    expect(toUncle.steps).toEqual({ up: 2, down: 1, half: false })
-    expect(relation(g, 'uncle', 'me')!.steps).toEqual({ up: 1, down: 2, half: false })
-    expect(relation(g, 'kid', 'nonno')!.steps).toEqual({ up: 3, down: 0, half: false })
-    expect(relation(g, 'me', 'brother')!.steps).toEqual({ up: 1, down: 1, half: false })
-    expect(relation(cousins, 'me', 'cousin')!.steps).toEqual({ up: 2, down: 2, half: false })
+    expect(toUncle.moves).toEqual(['up', 'up', 'down'])
+    expect(toUncle.path).toHaveLength(4)
+    expect(toUncle.halves.size).toBe(0)
+    expect(relation(g, 'uncle', 'me')!.moves).toEqual(['up', 'down', 'down'])
+    expect(relation(g, 'kid', 'nonno')!.moves).toEqual(['up', 'up', 'up'])
+    expect(relation(g, 'me', 'brother')!.moves).toEqual(['up', 'down'])
+    expect(relation(cousins, 'me', 'cousin')!.moves).toEqual(['up', 'up', 'down', 'down'])
 
-    expect(relation(g, 'mum', 'dad')).toMatchObject({ partners: true, steps: null })
+    expect(relation(g, 'mum', 'dad')!.moves).toEqual(['partner'])
     const byMarriage = relation(g, 'me', 'in-law')!
-    expect(byMarriage.steps).toBeNull()
+    expect(byMarriage.moves).toEqual(['up', 'up', 'down', 'partner'])
     expect([...byMarriage.people].sort()).toEqual(['grandma', 'grandpa', 'in-law', 'me', 'mum', 'uncle'])
   })
 
   it('tells half brothers and sisters apart', () => {
     const g = buildGraph([person('p'), person('q'), person('r'), person('a', ['p', 'q']), person('b', ['p', 'r'])])
-    expect(relation(g, 'a', 'b')!.steps).toEqual({ up: 1, down: 1, half: true })
+    const half = relation(g, 'a', 'b')!
+    expect(half.moves).toEqual(['up', 'down'])
+    expect([...half.halves]).toEqual(['p'])
   })
 
   it("lists a person's relatives: blood relatives and partners, not in-laws", () => {

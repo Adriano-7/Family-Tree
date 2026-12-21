@@ -28,7 +28,9 @@ interface Props {
   onSelect: (id: string) => void
   /** Who the camera starts on; empty to start on everybody on show. */
   startIds: string[]
-  /** Changes when another view is chosen: the camera then takes in the new tree. */
+  /** Who the camera takes in when another view is chosen; empty for everybody on show. */
+  changeIds: string[]
+  /** Changes when another view is chosen. */
   viewKey: string
   cameraRequest: CameraRequest | null
   /** Pixels at the top and bottom of the view taken by the controls, which the tree should stay clear of. */
@@ -110,6 +112,7 @@ function Scene({
   selectedId,
   onSelect,
   startIds,
+  changeIds,
   viewKey,
   cameraRequest,
   inset,
@@ -195,6 +198,7 @@ function Scene({
     void controls.current?.setLookAt(x, y, distance, x, y, 0, animate)
   })
   const frameStart = useEffectEvent((animate: boolean) => frame(startIds, animate))
+  const frameChange = useEffectEvent((animate: boolean) => frame(changeIds, animate))
 
   // The household the visit starts on, on arrival; the household or everybody on request; the new
   // tree when another view is chosen. Whoever is opened, the camera flies to them.
@@ -221,7 +225,8 @@ function Scene({
       void camera.setFocalOffset(panelBeside ? PANEL_OFFSET : 0, 0, 0, animate)
     } else {
       if (requested ? requested.target === 'home' : arriving) frameStart(animate)
-      else if (requested || viewChanged) frame([], animate)
+      else if (requested) frame([], animate)
+      else if (viewChanged) frameChange(animate)
       void camera.setFocalOffset(0, 0, 0, animate)
     }
     started.current = true

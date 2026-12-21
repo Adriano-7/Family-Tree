@@ -311,69 +311,60 @@ export function visiblePeople(graph: Graph<PersonLinks>, filter: Filter): Set<st
 
 // ---- how two people are related --------------------------------------------------
 
-export interface Relation {
-  /** Everybody on the way from one person to the other, both included. */
-  people: Set<string>
-  /**
-   * For blood relatives: generations up from the first person to the ancestor they share, then
-   * down to the second. Null when the way goes through a marriage.
-   */
-  steps: { up: number; down: number; half: boolean } | null
-  /** The two are partners. */
-  partners: boolean
-}
+/** A step from one person to the next: up to a parent, down to a child, or across to a partner. */
+export type Move = 'up' | 'down' | 'partner'
 
-type Step = 'up' | 'down' | 'partner'
+export interface Relation {
+  /** Everybody to show for the way from one person to the other: those on it, and both parents of brothers and sisters. */
+  people: Set<string>
+  /** The people on the way, in order, from the first to the second. */
+  path: string[]
+  /** The step from each person on the way to the next. */
+  moves: Move[]
+  /** The parents on the way whose two children there are only half siblings. */
+  halves: Set<string>
+}
 
 /** The shortest way from one person to another through parents, children and partners; null if there is none. */
 export function relation(graph: Graph<PersonLinks>, from: string, to: string): Relation | null {
   if (!graph.byId.has(from) || !graph.byId.has(to) || from === to) return null
 
   // Breadth first. Blood before marriage: among equally short ways, the one through parents and children wins.
-  const next = (id: string): [string, Step][] => [
-    ...parentsOf(graph, id).map((p): [string, Step] => [p, 'up']),
-    ...(graph.children.get(id) ?? []).map((c): [string, Step] => [c, 'down']),
-    ...(graph.spouses.get(id) ?? []).map((s): [string, Step] => [s, 'partner']),
+  const next = (id: string): [string, Move][] => [
+    ...parentsOf(graph, id).map((p): [string, Move] => [p, 'up']),
+    ...(graph.children.get(id) ?? []).map((c): [string, Move] => [c, 'down']),
+    ...(graph.spouses.get(id) ?? []).map((s): [string, Move] => [s, 'partner']),
   ]
-  const cameFrom = new Map<string, [previous: string, step: Step] | null>([[from, null]])
+  const cameFrom = new Map<string, [previous: string, move: Move] | null>([[from, null]])
   const queue = [from]
   while (queue.length && !cameFrom.has(to)) {
     const id = queue.shift()!
-    for (const [other, step] of next(id)) {
+    for (const [other, move] of next(id)) {
       if (cameFrom.has(other)) continue
-      cameFrom.set(other, [id, step])
+      cameFrom.set(other, [id, move])
       queue.push(other)
     }
   }
   if (!cameFrom.has(to)) return null
 
   const path = [to]
-  const steps: Step[] = []
+  const moves: Move[] = []
   for (let at = cameFrom.get(to); at; at = cameFrom.get(at[0])) {
     path.unshift(at[0])
-    steps.unshift(at[1])
+    moves.unshift(at[1])
   }
 
   // Where the way turns from going up to going down, both parents of the two children belong to
   // it. When the two children have only one parent in common, they are half siblings.
   const people = new Set(path)
-  let half = false
+  const halves = new Set<string>()
   for (let i = 1; i + 1 < path.length; i++) {
-    if (steps[i - 1] !== 'up' || steps[i] !== 'down') continue
+    if (moves[i - 1] !== 'up' || moves[i] !== 'down') continue
     const [a, b] = [parentsOf(graph, path[i - 1]), parentsOf(graph, path[i + 1])]
     const shared = a.filter((p) => b.includes(p))
     for (const p of shared) people.add(p)
-    half = shared.length < Math.max(a.length, b.length)
+    if (shared.length < Math.max(a.length, b.length)) halves.add(path[i])
   }
 
-  const count = (step: Step) => steps.filter((s) => s === step).length
-  const [upCount, downCount] = [count('up'), count('down')]
-  const turns = steps.slice(1).filter((s, i) => s !== steps[i]).length
-  // Blood: no partner on the way, and at most one turn, from going up to going down.
-  const blood = !steps.includes('partner') && turns <= 1 && (upCount === 0 || downCount === 0 || steps[0] === 'up')
-  return {
-    people,
-    steps: blood ? { up: upCount, down: downCount, half } : null,
-    partners: steps.length === 1 && steps[0] === 'partner',
-  }
+  return { people, path, moves, halves }
 }

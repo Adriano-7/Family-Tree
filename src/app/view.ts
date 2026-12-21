@@ -15,7 +15,6 @@ import {
   NO_FILTER,
   type Relation,
   relation,
-  relatives,
   visiblePeople,
 } from '../data/graph'
 import type { Person } from '../data/types'
@@ -50,9 +49,9 @@ export interface Center {
   furthest: number
 }
 
-/** The one person the view is about, if any, and the people it can show: whoever's line, family or relatives. */
-function subjectOf(graph: Graph, { focus, relatingFrom }: ViewState): { id: string; people: Set<string> } | null {
-  if (relatingFrom && graph.byId.has(relatingFrom)) return { id: relatingFrom, people: relatives(graph, relatingFrom) }
+/** The one person the view is about, if any, and the people it can show (null for anybody): whoever's line or family, or the first of two being related. */
+function subjectOf(graph: Graph, { focus, relatingFrom }: ViewState): { id: string; people: Set<string> | null } | null {
+  if (relatingFrom && graph.byId.has(relatingFrom)) return { id: relatingFrom, people: null }
   if (!focus || focus.kind === 'relation' || !graph.byId.has(focus.id)) return null
   return { id: focus.id, people: peopleOfFocus(graph, focus) }
 }
@@ -96,8 +95,6 @@ export const withoutFocus = (state: ViewState): ViewState => ({
 })
 
 export interface DerivedView {
-  /** While relating: who can be picked as the second person (the first one's relatives). */
-  relatable: Set<string> | null
   /** For a closer look at two people: the way between them, or null when there is none. */
   relation: Relation | null
   /** Who is on show; null for everybody. */
@@ -108,20 +105,18 @@ export function deriveView(graph: Graph, { filter, focus, relatingFrom }: ViewSt
   const filtered = () => visiblePeople(graph, filter)
 
   if (relatingFrom && graph.byId.has(relatingFrom)) {
-    const relatable = relatives(graph, relatingFrom)
-    // The filters narrow down the choice; the first person always stays in view.
+    // Anybody can be the second person. The filters narrow down the choice; the first always stays in view.
     const allowed = filtered()
-    const visible = new Set([relatingFrom, ...[...relatable].filter((id) => allowed?.has(id) ?? true)])
-    return { relatable, relation: null, visible }
+    return { relation: null, visible: allowed && new Set([relatingFrom, ...allowed]) }
   }
 
   if (focus?.kind === 'relation') {
     const found = relation(graph, focus.from, focus.to)
-    return { relatable: null, relation: found, visible: found ? found.people : filtered() }
+    return { relation: found, visible: found ? found.people : filtered() }
   }
   const allowed = filtered()
   const looked = focus && graph.byId.has(focus.id) ? peopleOfFocus(graph, focus) : null
-  return { relatable: null, relation: null, visible: looked && allowed ? intersect(looked, allowed) : (looked ?? allowed) }
+  return { relation: null, visible: looked && allowed ? intersect(looked, allowed) : (looked ?? allowed) }
 }
 
 /** The part of the graph with only these people in it. */
@@ -129,13 +124,20 @@ export const subgraph = (graph: Graph, ids: Set<string>) => buildGraph(graph.peo
 
 /**
  * Who the camera starts on: for somebody's line or family, that person and their nearest
- * (parents, siblings, partners, children); for the whole tree, or the part of it
+ * (parents, siblings, partners, children), as for the first of two people being related until
+ * the choice is narrowed down; for the whole tree, or the part of it
  * near the home person, the home household; for any other filtered tree, all of it (an empty list).
  */
-export function startingIds(graph: Graph, { filter, focus }: ViewState, visible: Set<string> | null, homeId: string): string[] {
+export function startingIds(
+  graph: Graph,
+  { filter, focus, relatingFrom }: ViewState,
+  visible: Set<string> | null,
+  homeId: string,
+): string[] {
   const onShow = (id: string) => visible?.has(id) ?? true
-  if (focus?.kind === 'line' || focus?.kind === 'family') {
-    const near = [...household(graph, focus.id), ...(graph.spouses.get(focus.id) ?? []), ...(graph.children.get(focus.id) ?? [])]
+  const about = focus?.kind === 'line' || focus?.kind === 'family' ? focus.id : visible ? null : relatingFrom
+  if (about) {
+    const near = [...household(graph, about), ...(graph.spouses.get(about) ?? []), ...(graph.children.get(about) ?? [])]
     return [...new Set(near)].filter(onShow)
   }
   const nearHome = !focus && !filter.sides.length && filter.within?.of === homeId

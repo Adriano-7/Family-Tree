@@ -1,8 +1,8 @@
 import type { Ref } from 'react'
-import { type Graph, pairKey } from '../data/graph'
+import type { Graph } from '../data/graph'
 import { SideFilter } from '../ui/Filters'
-import { callName } from '../ui/format'
-import { kinshipName } from '../ui/kinship'
+import { callName, namesTogether } from '../ui/format'
+import { kinshipLinks } from '../ui/kinship'
 import { Search } from '../ui/Search'
 import { strings } from '../ui/strings'
 import type { LoadStatus } from './useFamilyTree'
@@ -55,8 +55,8 @@ export function Masthead({
       {total === 0 && <p>{status === 'ready' ? strings.empty : status === 'failed' ? strings.loadFailed : strings.loading}</p>}
       {total > 0 && (
         <>
-          <Search people={view.searchable} onSelect={onPick} />
-          <SideFilter sides={view.choosableSides} chosen={view.filter.sides} onChange={onSides} />
+          <Search people={graph.people} onSelect={onPick} />
+          <SideFilter sides={view.sides} chosen={view.filter.sides} onChange={onSides} />
         </>
       )}
       {(view.focus || view.relatingFrom) && <FocusBanner graph={graph} view={view} />}
@@ -75,9 +75,17 @@ export function Masthead({
 /** A closer look in progress: whose line or family, or which two people and how they are related. */
 function FocusBanner({ graph, view }: { graph: Graph; view: TreeView }) {
   const { focus, relatingFrom, relation } = view
+  const links = relation ? kinshipLinks(graph, relation) : []
+  // First names will do, unless two of the people named here share one.
+  const between = focus?.kind === 'relation' ? [focus.from, focus.to] : [relatingFrom ?? focus?.id ?? '']
+  const named = [...new Set([...between, ...links.map((link) => link.of)])]
+    .map((id) => graph.byId.get(id))
+    .filter((p) => p !== undefined)
+  const alike = new Set(named.map(callName)).size < named.length
+  const fullNames = alike ? namesTogether(named) : null
   const name = (id: string) => {
     const p = graph.byId.get(id)
-    return p ? callName(p) : ''
+    return p ? (fullNames?.get(id) ?? callName(p)) : ''
   }
 
   let title = ''
@@ -85,11 +93,12 @@ function FocusBanner({ graph, view }: { graph: Graph; view: TreeView }) {
   if (relatingFrom) title = `${name(relatingFrom)} ↔ ${strings.relationPick}`
   else if (focus?.kind === 'relation') {
     title = `${name(focus.from)} ↔ ${name(focus.to)}`
-    const kin =
-      relation?.partners && graph.separated.has(pairKey(focus.from, focus.to))
-        ? strings.exPartner
-        : relation && kinshipName(relation)
-    detail = !relation ? strings.relationNone : kin ? strings.relationIs(name(focus.to), kin, name(focus.from)) : ''
+    detail = links.length
+      ? strings.relationIs(
+          name(focus.to),
+          links.map(({ kin, of }) => ({ kin, of: name(of) })),
+        )
+      : strings.relationNone
   } else if (focus) title = focus.kind === 'family' ? strings.familyOf(name(focus.id)) : strings.lineOf(name(focus.id))
 
   return (

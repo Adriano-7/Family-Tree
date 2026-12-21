@@ -18,6 +18,7 @@ import { useTreeView } from './useTreeView'
 import { deriveView, type ViewState, withDistance, withSides } from './view'
 
 const store = createStore()
+const EVERYBODY: string[] = []
 // The sky of stars (three.js) is most of the code: it downloads while the people load.
 const scene = import('../scene/Constellation')
 const Constellation = lazy(() => scene)
@@ -54,7 +55,7 @@ export default function App() {
 
   /** Somebody was clicked or found: open them, or make them the second of the two being compared. */
   const pick = (id: string) => {
-    if (editing || !view.canPick(id)) return
+    if (editing) return
     if (view.relatingFrom && view.relatingFrom !== id) view.showFocus({ kind: 'relation', from: view.relatingFrom, to: id })
     else select(id)
   }
@@ -102,6 +103,8 @@ export default function App() {
             selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
             onSelect={pick}
             startIds={view.startIds}
+            // Somebody looking for a second person begins around the first: everybody at once is too small to tell apart.
+            changeIds={view.relatingFrom ? view.startIds : EVERYBODY}
             viewKey={view.key}
             cameraRequest={cameraRequest}
             inset={inset}

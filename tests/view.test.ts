@@ -31,23 +31,23 @@ const ids = (set: Set<string> | null) => (set ? [...set].sort() : null)
 
 describe('deriveView', () => {
   it('shows everybody when nothing is chosen', () => {
-    expect(deriveView(graph, WHOLE_TREE)).toEqual({ relatable: null, relation: null, visible: null })
+    expect(deriveView(graph, WHOLE_TREE)).toEqual({ relation: null, visible: null })
   })
 
-  it('while relating, offers the first person’s relatives, narrowed by the filters', () => {
-    const relating = { ...WHOLE_TREE, relatingFrom: 'filho' }
-    expect(ids(deriveView(graph, relating).visible)).toEqual(['avo', 'filho', 'mae', 'pai', 'tio'])
+  it('while relating, offers everybody, narrowed by the filters', () => {
+    const relating = { ...WHOLE_TREE, relatingFrom: 'tio' }
+    expect(deriveView(graph, relating).visible).toBeNull()
     // The Silva side is pai, his son, and mae as his partner. The first person stays in view even
-    // though the side leaves them out; pai is not tio's relative, only his sister's husband.
-    const narrowed = deriveView(graph, { ...relating, relatingFrom: 'tio', filter: { ...NO_FILTER, sides: ['Silva'] } })
-    expect(ids(narrowed.visible)).toEqual(['filho', 'mae', 'tio'])
+    // though the side leaves them out.
+    const narrowed = deriveView(graph, { ...relating, filter: { ...NO_FILTER, sides: ['Silva'] } })
+    expect(ids(narrowed.visible)).toEqual(['filho', 'mae', 'pai', 'tio'])
   })
 
   it('shows the way between two people, or the tree when there is none', () => {
     const found = deriveView(graph, { ...WHOLE_TREE, focus: { kind: 'relation', from: 'pai', to: 'tio' } })
     expect(ids(found.visible)).toEqual(['avo', 'mae', 'pai', 'tio'])
     const none = deriveView(graph, { ...WHOLE_TREE, focus: { kind: 'relation', from: 'pai', to: 'vizinho' } })
-    expect(none).toEqual({ relatable: null, relation: null, visible: null })
+    expect(none).toEqual({ relation: null, visible: null })
   })
 })
 
@@ -80,8 +80,8 @@ describe('the distance in somebody’s family', () => {
 describe('the distance while choosing a second person', () => {
   const relating = { ...WHOLE_TREE, relatingFrom: 'tio' }
 
-  it('is counted from the first one, as far as their relatives go', () => {
-    // To his sister 2, to her son 3; her husband is not his relative.
+  it('is counted from the first one, as far as anybody they are connected to', () => {
+    // To his sister 2, to her son and her husband 3.
     expect(distanceCenter(graph, relating, 'pai')).toMatchObject({ person: { id: 'tio' }, furthest: 3 })
     expect(distanceCenter(graph, { ...WHOLE_TREE, relatingFrom: 'vizinho' }, 'pai')).toMatchObject({ furthest: 0 })
     const near = withDistance(relating, { of: 'tio', steps: 2 })
@@ -147,5 +147,11 @@ describe('startingIds', () => {
   it('starts on a person and their nearest for a closer look at them', () => {
     const state = { ...WHOLE_TREE, focus: { kind: 'line' as const, id: 'mae' } }
     expect(startingIds(graph, state, null, 'filho').sort()).toEqual(['avo', 'filho', 'mae', 'pai', 'tio'])
+  })
+
+  it('starts around the first person while choosing a second, until the choice is narrowed down', () => {
+    const state = { ...WHOLE_TREE, relatingFrom: 'tio' }
+    expect(startingIds(graph, state, null, 'filho').sort()).toEqual(['avo', 'mae', 'tio'])
+    expect(startingIds(graph, state, new Set(['tio', 'pai']), 'filho')).toEqual([])
   })
 })
