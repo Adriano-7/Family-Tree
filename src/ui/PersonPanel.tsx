@@ -10,7 +10,8 @@ import { renderBio } from './bio'
 import { asset, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
 import { useEscapeKey, useMediaQuery, WIDE_SCREEN } from './hooks'
-import { CloseIcon, FamilyIcon, LineIcon, RelationIcon } from './icons'
+import { CloseIcon, FamilyIcon, LineIcon, PlusIcon, RelationIcon } from './icons'
+import { Menu } from './Menu'
 import { strings } from './strings'
 import { SHEET, useSheet } from './useSheet'
 
@@ -97,7 +98,7 @@ export function PersonPanel({
         </button>
         <header>
           {/* A new one for each portrait: the last person's does not stay on show while this one loads. */}
-          {person.portrait && <Portrait key={person.portrait} src={person.portrait} thumb={person.thumb} small={sheet} />}
+          {person.portrait && <Portrait key={person.portrait} src={person.portrait} thumb={person.thumb} />}
           <div className="person-names">
             <h2 id="person-name">{person.name}</h2>
             {person.nickname && <p className="known-as">{strings.knownAs(person.nickname)}</p>}
@@ -109,6 +110,7 @@ export function PersonPanel({
           </div>
         </header>
         <div className="panel-body">
+          <EditActions key={id} graph={graph} person={person} onEdit={onEdit} onAdd={onAdd} onLink={onLink} />
           {sides.length > 0 && (
             <div className="chips person-sides" role="group" aria-label={strings.sides}>
               {sides.map((name) => (
@@ -149,25 +151,16 @@ export function PersonPanel({
           <Relatives graph={graph} title={strings.siblings} ids={siblings(graph, id)} />
           <Relatives graph={graph} title={godparents.length > 1 ? strings.godparents : strings.godparent} ids={godparents} />
           <Relatives graph={graph} title={godchildren.length > 1 ? strings.godchildren : strings.godchild} ids={godchildren} />
-          <EditActions key={id} graph={graph} person={person} onEdit={onEdit} onAdd={onAdd} onLink={onLink} />
         </div>
       </div>
     </aside>
   )
 }
 
-/** The portrait, across the panel; or `small`, beside the name, until it is tapped. */
-function Portrait({ src, thumb, small }: { src: string; thumb: string | null; small: boolean }) {
+/** The portrait, beside the name; across the whole panel once it is pressed. */
+function Portrait({ src, thumb }: { src: string; thumb: string | null }) {
   const [large, setLarge] = useState(false)
   const style = thumb ? ({ '--thumb': `url("${asset(thumb)}")` } as CSSProperties) : undefined
-  const picture = <img src={asset(src)} alt="" />
-  if (!small) {
-    return (
-      <div className="portrait" style={style}>
-        {picture}
-      </div>
-    )
-  }
   return (
     <button
       type="button"
@@ -177,7 +170,7 @@ function Portrait({ src, thumb, small }: { src: string; thumb: string | null; sm
       aria-pressed={large}
       onClick={() => setLarge(!large)}
     >
-      {picture}
+      <img src={asset(src)} alt="" />
     </button>
   )
 }
@@ -214,7 +207,7 @@ function Relatives({ graph, title, ids, note }: RelativesProps) {
   )
 }
 
-/** The order the "add a relative" buttons come in. */
+/** The order of the "add a relative" menu. */
 const RELATIVES: Relative[] = ['child', 'partner', 'parent', 'sibling', 'godparent', 'godchild']
 
 type EditActionsProps = Pick<Props, 'graph' | 'person' | 'onEdit' | 'onAdd' | 'onLink'>
@@ -222,6 +215,14 @@ type EditActionsProps = Pick<Props, 'graph' | 'person' | 'onEdit' | 'onAdd' | 'o
 /** Edit the person, or add a relative: somebody already in the tree, or somebody new. Starts afresh for each person. */
 function EditActions({ graph, person, onEdit, onAdd, onLink }: EditActionsProps) {
   const [adding, setAdding] = useState<Relative | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
+  /** Whether a relative was being added: the keyboard then comes back to the button it started from. */
+  const [returning, setReturning] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
+  const stopAdding = () => {
+    setAdding(null)
+    setReturning(true)
+  }
   const candidates = useMemo(() => (adding ? linkCandidates(graph, person.id, adding) : []), [graph, person.id, adding])
 
   if (adding) {
@@ -232,10 +233,10 @@ function EditActions({ graph, person, onEdit, onAdd, onLink }: EditActionsProps)
         candidates={candidates}
         onLink={async (id) => {
           await onLink(adding, id)
-          setAdding(null)
+          stopAdding()
         }}
         onCreate={(name) => onAdd(adding, name)}
-        onCancel={() => setAdding(null)}
+        onCancel={stopAdding}
       />
     )
   }
@@ -247,11 +248,37 @@ function EditActions({ graph, person, onEdit, onAdd, onLink }: EditActionsProps)
       <button type="button" className="button" onClick={onEdit}>
         {strings.edit}
       </button>
-      {offered.map((relative) => (
-        <button key={relative} type="button" className="quiet" onClick={() => setAdding(relative)}>
-          {strings.addRelative[relative]}
+      <div>
+        <button
+          ref={addButton}
+          type="button"
+          className="button"
+          autoFocus={returning}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+        >
+          <PlusIcon />
+          {strings.addRelativeMenu}
         </button>
-      ))}
+        {menuOpen && (
+          <Menu label={strings.addRelativeMenu} className="add-menu" opener={addButton} onClose={() => setMenuOpen(false)}>
+            {offered.map((relative) => (
+              <button
+                key={relative}
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setAdding(relative)
+                }}
+              >
+                {strings.relativeNames[relative]}
+              </button>
+            ))}
+          </Menu>
+        )}
+      </div>
     </div>
   )
 }
