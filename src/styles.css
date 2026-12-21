@@ -456,34 +456,25 @@ button {
   margin-top: 0.8rem;
 }
 
-.generations {
+.slider {
   gap: 0.35rem;
 }
 
-/* On a phone the bar has no room to spare: the numbers say enough without the drawing. */
-@media (max-width: 480px) {
-  .generations svg {
-    display: none;
-  }
-}
-
-.generations output {
-  min-width: 3ch;
+.slider output {
+  min-width: 2ch;
   color: var(--paper);
   font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
 
-/* Two sliders on one track: only their handles take the pointer, so either can be reached. */
-.generations .range {
+.slider .range {
   position: relative;
   width: 6.25rem;
   height: 2.25rem;
-  cursor: pointer;
 }
 
-.generations .range::before {
+.slider .range::before {
   content: '';
   position: absolute;
   top: 50%;
@@ -492,16 +483,10 @@ button {
   height: 3px;
   margin-top: -1.5px;
   border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    rgb(255 255 255 / 0.18) var(--from),
-    var(--paper) var(--from),
-    var(--paper) var(--to),
-    rgb(255 255 255 / 0.18) var(--to)
-  );
+  background: linear-gradient(90deg, var(--paper) var(--to), rgb(255 255 255 / 0.18) var(--to));
 }
 
-.generations input {
+.slider input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -509,26 +494,26 @@ button {
   margin: 0;
   background: none;
   appearance: none;
-  pointer-events: none;
+  cursor: pointer;
   /* Dragging a handle must not slide the bar of controls instead. */
   touch-action: none;
 }
 
-.generations input:focus-visible {
+.slider input:focus-visible {
   outline: none;
 }
 
-.generations input::-webkit-slider-runnable-track {
+.slider input::-webkit-slider-runnable-track {
   height: 3px;
   background: none;
 }
 
-.generations input::-moz-range-track {
+.slider input::-moz-range-track {
   height: 3px;
   background: none;
 }
 
-.generations input::-webkit-slider-thumb {
+.slider input::-webkit-slider-thumb {
   /* A 15px dot in a 27px area, so a finger can take hold of it. */
   box-sizing: border-box;
   width: 27px;
@@ -538,31 +523,34 @@ button {
   border-radius: 50%;
   background: var(--paper) padding-box;
   appearance: none;
-  cursor: pointer;
-  pointer-events: auto;
   transition: transform 0.15s;
 }
 
-.generations input::-moz-range-thumb {
+.slider input::-moz-range-thumb {
   box-sizing: border-box;
   width: 27px;
   height: 27px;
   border: 6px solid transparent;
   border-radius: 50%;
   background: var(--paper) padding-box;
-  cursor: pointer;
-  pointer-events: auto;
   transition: transform 0.15s;
 }
 
-.generations input:active::-webkit-slider-thumb,
-.generations input:focus-visible::-webkit-slider-thumb {
+.slider input:active::-webkit-slider-thumb,
+.slider input:focus-visible::-webkit-slider-thumb {
   transform: scale(1.25);
 }
 
-.generations input:active::-moz-range-thumb,
-.generations input:focus-visible::-moz-range-thumb {
+.slider input:active::-moz-range-thumb,
+.slider input:focus-visible::-moz-range-thumb {
   transform: scale(1.25);
+}
+
+/* On a phone the bar has little room to spare. */
+@media (max-width: 480px) {
+  .slider .range {
+    width: 5.25rem;
+  }
 }
 
 /* ---- the sides somebody belongs to, in their panel ----------------------- */

@@ -4,8 +4,8 @@
  * After an intentional change, look at the site, then run `npx vitest run -u` to accept it.
  */
 import { describe, expect, it } from 'vitest'
-import { buildGraph, familySides, lineage, type PersonLinks, visiblePeople } from '../src/data/graph'
-import { computeLayout, cropLayout, type Layout } from '../src/scene/layout'
+import { buildGraph, familySides, lineage, type PersonLinks } from '../src/data/graph'
+import { computeLayout, type Layout } from '../src/scene/layout'
 import tree from './fixtures/tree.json'
 
 const people = tree as PersonLinks[]
@@ -92,21 +92,8 @@ describe('layout golden master', () => {
   it('lays out random forests (lines to far branches, several partners, separations)', async () => {
     const out = Array.from({ length: 16 }, (_, seed) => {
       const forest = randomForest(seed + 1)
-      const g = buildGraph(forest)
-      const whole = computeLayout(g)
-      const kept = visiblePeople(g, { sides: [], generations: [1, Math.max(1, g.generationCount - 1)] })
-      return [seed + 1, serialize(whole), kept ? serialize(cropLayout(whole, kept)) : null]
+      return [seed + 1, serialize(computeLayout(buildGraph(forest)))]
     })
     await expect(JSON.stringify(out, null, 1)).toMatchFileSnapshot('./__snapshots__/layout-random.json')
   }, 30_000)
-
-  it('crops the tree when the oldest generations are hidden', async () => {
-    const whole = computeLayout(graph)
-    const out = []
-    for (let first = 1; first < graph.generationCount; first++) {
-      const kept = visiblePeople(graph, { sides: [], generations: [first, graph.generationCount - 1] })!
-      out.push([first, serialize(cropLayout(whole, kept))])
-    }
-    await expect(JSON.stringify(out, null, 1)).toMatchFileSnapshot('./__snapshots__/layout-cropped.json')
-  })
 })

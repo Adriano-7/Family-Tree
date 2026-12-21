@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { familySides, type Filter, type Graph, NO_FILTER } from '../data/graph'
-import { HOME_PERSON } from '../config'
+import { computeLayout } from '../scene/layout'
+import { HOME_DISTANCE, HOME_PERSON } from '../config'
 import { readAddress, writeAddress } from '../ui/address'
 import {
   addressOf,
   deriveView,
+  distanceCenter,
   type Focus,
-  layoutFor,
+  homeView,
   startingIds,
   subgraph,
   viewFromAddress,
   type ViewState,
   WHOLE_TREE,
+  withFilter,
 } from './view'
 
 /**
@@ -29,7 +32,8 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
   const [addressRead, setAddressRead] = useState(false)
   if (loaded && !addressRead) {
     setAddressRead(true)
-    setState(viewFromAddress(readAddress(window.location.pathname), graph))
+    const address = readAddress(window.location.pathname)
+    setState(address ? viewFromAddress(address, graph) : homeView(graph, HOME_PERSON, HOME_DISTANCE))
   }
 
   const derived = useMemo(() => deriveView(graph, state), [graph, state])
@@ -42,8 +46,9 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
 
   const { relatingFrom } = state
   const shown = useMemo(() => (visible ? subgraph(graph, visible) : graph), [graph, visible])
-  const layout = useMemo(() => layoutFor(graph, shown, state), [graph, shown, state])
+  const layout = useMemo(() => computeLayout(shown), [shown])
   const startIds = useMemo(() => startingIds(graph, state, visible, HOME_PERSON), [graph, state, visible])
+  const center = useMemo(() => distanceCenter(graph, state, HOME_PERSON), [graph, state])
   const sides = useMemo(() => familySides(graph), [graph])
   const choosableSides = useMemo(
     () => (relatingFrom ? sides.filter((side) => side.line.has(relatingFrom)) : sides),
@@ -62,6 +67,8 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     layout,
     /** Who the camera starts on. */
     startIds,
+    /** Who the distance filter counts from. */
+    center,
     /** Changes whenever another view is chosen. */
     key: JSON.stringify(state),
     /** Every side of the family. */
@@ -72,11 +79,15 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     searchable,
     canPick: (id: string) => !relatable || relatable.has(id) || id === relatingFrom,
 
-    setFilter: (filter: Filter) => setState((s) => ({ ...s, filter, focus: null })),
+    /** Who a filter would leave on show; null for everybody. */
+    afterFilter: (filter: Filter) => deriveView(graph, withFilter(state, filter)).visible,
+    setFilter: (filter: Filter) => setState((s) => withFilter(s, filter)),
     showFocus: (focus: Focus) => setState({ filter: NO_FILTER, focus, relatingFrom: null }),
     startRelating: (id: string) => setState({ filter: NO_FILTER, focus: null, relatingFrom: id }),
-    clearFocus: () => setState((s) => ({ ...s, focus: null, relatingFrom: null })),
+    // A distance chosen in somebody's family was counted from them: it goes too.
+    clearFocus: () => setState((s) => (s.focus ? WHOLE_TREE : { ...s, relatingFrom: null })),
     showWholeTree: () => setState(WHOLE_TREE),
+    showHome: () => setState(homeView(graph, HOME_PERSON, HOME_DISTANCE)),
   }
 }
 

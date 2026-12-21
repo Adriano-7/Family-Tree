@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { FamilySide, Filter } from '../data/graph'
-import { GenerationsIcon } from './icons'
+import { DistanceIcon } from './icons'
 import { strings } from './strings'
 
 interface Props {
@@ -31,54 +31,39 @@ export function SideFilter({ sides, filter, onChange }: Props & { sides: FamilyS
   )
 }
 
-/** Width in pixels of the area that takes hold of a slider handle (see the stylesheet). */
-const HANDLE = 27
+/** The person distances are counted from. */
+export interface Center {
+  id: string
+  name: string
+  /** How many steps away the furthest person connected to them is. */
+  furthest: number
+}
 
-/**
- * Which generations are on show: a stretch of the tree, from the left handle (the oldest shown)
- * to the right one (the youngest). With both at the ends, everybody is shown.
- */
-export function GenerationFilter({ generationCount, filter, onChange }: Props & { generationCount: number }) {
-  if (generationCount < 2) return null
-  const top = generationCount - 1
-  const last = Math.min(filter.generations?.[1] ?? top, top)
-  const first = Math.min(filter.generations?.[0] ?? 0, last)
-  const all = first === 0 && last === top
-  const label = all ? strings.filterAllGenerations : strings.filterGenerationsChoice(first + 1, last + 1)
-  const change = (from: number, to: number) => onChange({ ...filter, generations: from <= 0 && to >= top ? null : [from, to] })
-  const handle = (value: number, name: string, move: (n: number) => void, onTop: boolean) => (
-    <input
-      type="range"
-      min={1}
-      max={generationCount}
-      step={1}
-      value={value + 1}
-      aria-label={name}
-      aria-valuetext={label}
-      style={onTop ? { zIndex: 1 } : undefined}
-      onChange={(e) => move(Number(e.target.value) - 1)}
-    />
-  )
+/** How far from one person to look, in steps along the tree. With the handle at the end, everybody is shown. */
+export function DistanceFilter({ center, filter, onChange }: Props & { center: Center }) {
+  const { id, name, furthest } = center
+  if (furthest < 2) return null
+  const steps = Math.min(filter.within?.steps ?? furthest, furthest)
+  const label = steps === furthest ? strings.filterAnyDistance(name) : strings.filterDistanceChoice(steps, name)
   return (
-    <div className="choices generations" role="group" aria-label={strings.filterGenerations} title={label}>
-      <GenerationsIcon />
-      <div
-        className="range"
-        // A touch on the line itself brings the nearer handle there (the handles take their own touches).
-        onPointerDown={(e) => {
-          if (e.target !== e.currentTarget) return
-          const box = e.currentTarget.getBoundingClientRect()
-          const n = Math.round(Math.min(Math.max((e.clientX - box.left - HANDLE / 2) / (box.width - HANDLE), 0), 1) * top)
-          if (Math.abs(n - first) < Math.abs(n - last) || (n < first && first === last)) change(n, last)
-          else change(first, n)
-        }}
-        style={{ '--from': `${(first / top) * 100}%`, '--to': `${(last / top) * 100}%` } as CSSProperties}
-      >
-        {/* When the two handles meet at the far end, the one that can still move has to be the one on top. */}
-        {handle(first, strings.filterOldestGeneration, (n) => change(Math.min(n, last), last), first === last && last === top)}
-        {handle(last, strings.filterYoungestGeneration, (n) => change(first, Math.max(n, first)), false)}
+    <div className="choices slider" title={label}>
+      <DistanceIcon />
+      <div className="range" style={{ '--to': `${((steps - 1) / (furthest - 1)) * 100}%` } as CSSProperties}>
+        <input
+          type="range"
+          min={1}
+          max={furthest}
+          step={1}
+          value={steps}
+          aria-label={strings.filterDistance(name)}
+          aria-valuetext={label}
+          onChange={(e) => {
+            const wanted = Number(e.target.value)
+            onChange({ ...filter, within: wanted >= furthest ? null : { of: id, steps: wanted } })
+          }}
+        />
       </div>
-      <output>{first === last ? first + 1 : `${first + 1}–${last + 1}`}</output>
+      <output>{steps}</output>
     </div>
   )
 }

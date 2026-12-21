@@ -1,12 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { HOME_PERSON } from '../config'
 import { type Draft, draftRelative, type PhotoEdit, type Relative } from '../data/edit'
-import { type Filter, visiblePeople } from '../data/graph'
+import type { Filter } from '../data/graph'
 import { createStore } from '../data/store'
 import type { Person } from '../data/types'
 import type { CameraRequest } from '../scene/Constellation'
 import { PersonEditor } from '../ui/editor/PersonEditor'
 import { useMediaQuery, useSelectedPerson, WIDE_SCREEN } from '../ui/hooks'
+import { callName } from '../ui/format'
 import { PersonPanel } from '../ui/PersonPanel'
 import { strings } from '../ui/strings'
 import { Dock } from './Dock'
@@ -60,13 +61,14 @@ export default function App() {
 
   /** Choosing a filter that hides the open person closes them, so the choice is not undone. */
   const changeFilter = (filter: Filter) => {
-    if (selected && !editing && visiblePeople(graph, filter)?.has(selected.id) === false) select(null)
+    if (selected && !editing && view.afterFilter(filter)?.has(selected.id) === false) select(null)
     view.setFilter(filter)
   }
 
   const lookAt = (target: CameraRequest['target']) => {
     if (!editing) select(null)
-    view.showWholeTree()
+    if (target === 'home') view.showHome()
+    else view.showWholeTree()
     setCameraRequest((last) => ({ target, seq: (last?.seq ?? 0) + 1 }))
   }
 
@@ -84,6 +86,8 @@ export default function App() {
     select(null)
   }
 
+  const centerPerson = view.center && graph.byId.get(view.center.id)
+  const center = view.center && centerPerson ? { ...view.center, name: callName(centerPerson) } : null
   const total = graph.people.length
 
   return (
@@ -126,8 +130,8 @@ export default function App() {
         <Dock
           ref={dock}
           hasHome={graph.byId.has(HOME_PERSON)}
+          center={center}
           hasPeople={total > 0}
-          generationCount={graph.generationCount}
           filter={view.filter}
           onFilter={changeFilter}
           labels={labels}

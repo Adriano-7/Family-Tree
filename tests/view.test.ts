@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addressOf, deriveView, startingIds, viewFromAddress, WHOLE_TREE } from '../src/app/view'
+import {
+  addressOf,
+  deriveView,
+  distanceCenter,
+  homeView,
+  startingIds,
+  viewFromAddress,
+  WHOLE_TREE,
+  withFilter,
+} from '../src/app/view'
 import { buildGraph, NO_FILTER } from '../src/data/graph'
 import { emptyPerson } from '../src/data/person'
 import type { Person } from '../src/data/types'
@@ -40,6 +49,38 @@ describe('deriveView', () => {
   })
 })
 
+describe('the distance in somebody’s family', () => {
+  const family = { ...WHOLE_TREE, focus: { kind: 'family' as const, id: 'tio' } }
+
+  it('is counted from them, as far as their family goes, and otherwise from home', () => {
+    // To his sister 2, to her son and her husband 3.
+    expect(distanceCenter(graph, family, 'pai')).toEqual({ id: 'tio', furthest: 3 })
+    expect(distanceCenter(graph, { ...family, focus: { kind: 'line', id: 'tio' } }, 'pai')).toEqual({ id: 'tio', furthest: 1 })
+    expect(distanceCenter(graph, WHOLE_TREE, 'filho')).toEqual({ id: 'filho', furthest: 3 })
+    expect(distanceCenter(graph, WHOLE_TREE, 'ninguem')).toBeNull()
+  })
+
+  it('narrows the family without leaving it, and is dropped with it', () => {
+    const near = withFilter(family, { ...NO_FILTER, within: { of: 'tio', steps: 2 } })
+    expect(near.focus).toEqual(family.focus)
+    expect(ids(deriveView(graph, near).visible)).toEqual(['avo', 'mae', 'tio'])
+    expect(withFilter(near, { ...near.filter, sides: ['Silva'] })).toEqual({
+      ...WHOLE_TREE,
+      filter: { ...NO_FILTER, sides: ['Silva'] },
+    })
+  })
+})
+
+describe('choosing a side of the family', () => {
+  it('shows all of it, whatever the distance was, and can then be narrowed down', () => {
+    const home = homeView(graph, 'filho', 1)
+    const side = withFilter(home, { ...home.filter, sides: ['Machado'] })
+    expect(side.filter).toEqual({ sides: ['Machado'], within: null })
+    const near = withFilter(side, { ...side.filter, within: { of: 'filho', steps: 1 } })
+    expect(near.filter).toEqual({ sides: ['Machado'], within: { of: 'filho', steps: 1 } })
+  })
+})
+
 describe('shared addresses', () => {
   it('opens sides, a line and a relationship, and goes back to the same address', () => {
     for (const address of [
@@ -69,6 +110,15 @@ describe('startingIds', () => {
   it('starts on the home household for the whole tree, and on everybody for a filtered one', () => {
     expect(startingIds(graph, WHOLE_TREE, null, 'filho').sort()).toEqual(['filho', 'mae', 'pai'])
     expect(startingIds(graph, WHOLE_TREE, new Set(['pai']), 'filho')).toEqual([])
+  })
+
+  it('starts on the home household among the people near home, unless they are filtered further', () => {
+    const home = homeView(graph, 'filho', 2)
+    const { visible } = deriveView(graph, home)
+    expect(ids(visible)).toEqual(['avo', 'filho', 'mae', 'pai'])
+    expect(startingIds(graph, home, visible, 'filho').sort()).toEqual(['filho', 'mae', 'pai'])
+    expect(startingIds(graph, { ...home, filter: { ...home.filter, sides: ['Silva'] } }, visible, 'filho')).toEqual([])
+    expect(homeView(graph, 'ninguem', 2)).toBe(WHOLE_TREE)
   })
 
   it('starts on a person and their nearest for a closer look at them', () => {

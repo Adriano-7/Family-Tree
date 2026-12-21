@@ -12,7 +12,6 @@ import { buildForest } from './forest'
 import { type Chart, type Family, familyKey, LAYER_GAP, type Layout, toVec3 } from './model'
 import { bestArrangement } from './rowOrder'
 
-export { cropLayout } from './crop'
 export { LAYER_GAP, type Layout, type Segment, type Vec3 } from './model'
 
 export function computeLayout(graph: Graph<PersonLinks>): Layout {

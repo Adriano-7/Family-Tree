@@ -25,12 +25,9 @@ export const strings = {
   labelSurname: 'Apelido',
   labelYears: 'Datas',
   filterSides: 'Lados da família',
-  filterGenerations: 'Gerações',
-  filterAllGenerations: 'Todas as gerações',
-  filterGenerationsChoice: (first: number, last: number) =>
-    first === last ? `Só a ${first}.ª geração` : `Da ${first}.ª à ${last}.ª geração`,
-  filterOldestGeneration: 'Geração mais antiga à vista',
-  filterYoungestGeneration: 'Geração mais nova à vista',
+  filterDistance: (name: string) => `Graus de distância de ${name}`,
+  filterAnyDistance: (name: string) => `A qualquer distância de ${name}`,
+  filterDistanceChoice: (steps: number, name: string) => `Até ${steps} ${steps === 1 ? 'grau' : 'graus'} de ${name}`,
   trialNotice: 'Alterações só neste navegador',
   trialReset: 'Descartar',
 

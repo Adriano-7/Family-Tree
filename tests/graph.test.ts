@@ -3,17 +3,18 @@ import {
   buildGraph,
   closeFamily,
   connected,
+  distancesFrom,
   familySides,
   household,
   lineage,
-  generationsBetween,
+  NO_FILTER,
   partnershipEnd,
   relation,
   relatives,
   siblings,
   visiblePeople,
 } from '../src/data/graph'
-import { computeLayout, cropLayout, LAYER_GAP } from '../src/scene/layout'
+import { computeLayout, LAYER_GAP } from '../src/scene/layout'
 
 const person = (id: string, parents: string[] = [], spouses: string[] = [], born: string | null = null) => ({
   id,
@@ -244,51 +245,40 @@ describe('family sides and filters', () => {
     expect(household(g, 'nobody').size).toBe(0)
   })
 
-  it('keeps a stretch of generations', () => {
-    const g = buildGraph(people())
-    expect([...generationsBetween(g, 0, 0)].sort()).toEqual(['grandma', 'grandpa', 'nonno'])
-    expect([...generationsBetween(g, 0, 1)].sort()).toEqual([
-      'aunt',
-      'dad',
-      'grandma',
-      'grandpa',
-      'in-law',
-      'mum',
-      'nonno',
-      'uncle',
-    ])
-    expect([...generationsBetween(g, 1, 1)].sort()).toEqual(['aunt', 'dad', 'in-law', 'mum', 'uncle'])
-    expect([...generationsBetween(g, 2, 2)].sort()).toEqual(['brother', 'me'])
-  })
-
-  it('hides the oldest generations without moving anybody', () => {
-    const g = buildGraph(people())
-    const whole = computeLayout(g)
-    const keep = visiblePeople(g, { sides: [], generations: [1, 2] })!
-    const cropped = cropLayout(whole, keep)
-    expect([...cropped.positions.keys()].sort()).toEqual([...keep].sort())
-    const gap = (l: typeof whole, a: string, b: string) => l.positions.get(a)![0] - l.positions.get(b)![0]
-    expect(gap(cropped, 'mum', 'uncle')).toBeCloseTo(gap(whole, 'mum', 'uncle'))
-    expect(gap(cropped, 'dad', 'aunt')).toBeCloseTo(gap(whole, 'dad', 'aunt'))
-    // No line reaches up to the hidden parents, but mum and her brother are still joined along their row.
-    const rowY = cropped.positions.get('mum')![1]
-    const lines = cropped.segments.filter((s) => s.kind === 'descent' && s.parents.includes('grandpa'))
-    expect(lines.length).toBeGreaterThan(0)
-    expect(lines.every((s) => Math.max(s.a[1], s.b[1]) < rowY + LAYER_GAP)).toBe(true)
-    expect(lines.some((s) => s.a[1] === s.b[1] && s.a[0] !== s.b[0])).toBe(true)
-    expect(cropped.segments.some((s) => s.kind === 'partner' && s.parents.includes('grandpa'))).toBe(false)
-  })
-
   it('combines the filters, and lays out what is left', () => {
     const g = buildGraph(people())
-    expect(visiblePeople(g, { sides: [], generations: null })).toBeNull()
-    expect(visiblePeople(g, { sides: ['Santos', 'Silva', 'Machado'], generations: null })).toBeNull()
-    expect(visiblePeople(g, { sides: [], generations: [0, 3] })).toBeNull()
-    const visible = visiblePeople(g, { sides: ['Machado'], generations: [0, 1] })!
-    expect([...visible].sort()).toEqual(['aunt', 'dad', 'mum', 'nonno'])
+    expect(visiblePeople(g, NO_FILTER)).toBeNull()
+    expect(visiblePeople(g, { ...NO_FILTER, sides: ['Santos', 'Silva', 'Machado'] })).toBeNull()
+    expect(visiblePeople(g, { ...NO_FILTER, within: { of: 'me', steps: 9 } })).toBeNull()
+    const visible = visiblePeople(g, { sides: ['Machado'], within: { of: 'dad', steps: 1 } })!
+    // His sister is on that side, but two steps away.
+    expect([...visible].sort()).toEqual(['brother', 'dad', 'me', 'mum', 'nonno'])
     const sub = buildGraph(g.people.filter((p) => visible.has(p.id)))
     expect(sub.byId.get('mum')!.parents).toEqual(['grandpa', 'grandma'])
-    expect(computeLayout(sub).positions.size).toBe(4)
+    expect(computeLayout(sub).positions.size).toBe(5)
+  })
+
+  it('counts the steps from one person to everybody connected to them', () => {
+    const g = buildGraph([...family(), person('brother', ['mum', 'dad']), person('stranger')])
+    expect(Object.fromEntries(distancesFrom(g, 'me'))).toEqual({
+      me: 0,
+      mum: 1,
+      dad: 1,
+      brother: 2,
+      grandpa: 2,
+      grandma: 2,
+      uncle: 3,
+    })
+    expect(distancesFrom(g, 'nobody').size).toBe(0)
+  })
+
+  it('shows only the people near somebody', () => {
+    const g = buildGraph([...family(), person('stranger')])
+    const near = (steps: number) => visiblePeople(g, { ...NO_FILTER, within: { of: 'me', steps } })
+    expect([...near(1)!].sort()).toEqual(['dad', 'me', 'mum'])
+    expect([...near(2)!].sort()).toEqual(['dad', 'grandma', 'grandpa', 'me', 'mum'])
+    // Somebody who has left the tree hides nobody.
+    expect(visiblePeople(g, { ...NO_FILTER, within: { of: 'nobody', steps: 1 } })).toBeNull()
   })
 
   it('finds how two people are related', () => {

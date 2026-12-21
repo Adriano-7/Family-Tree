@@ -263,20 +263,29 @@ export function familySides(graph: Graph<PersonLinks>): FamilySide[] {
     .map(({ name, line }) => ({ name, line, shown: withPartners(graph, line) }))
 }
 
-/** Everybody from generation `first` to generation `last` of the tree, both included; 0 is the oldest. */
-export function generationsBetween(graph: Graph<PersonLinks>, first: number, last: number): Set<string> {
-  const inRange = (id: string) => graph.generation.get(id)! >= first && graph.generation.get(id)! <= last
-  return new Set(graph.people.filter((p) => inRange(p.id)).map((p) => p.id))
+/**
+ * How many steps away from this person everybody connected to them is (they are at 0). A step is
+ * one line of the tree: to a parent, a child or a partner. So a brother is at 2 and a first cousin at 4.
+ */
+export function distancesFrom(graph: Graph<PersonLinks>, id: string): Map<string, number> {
+  const distances = new Map<string, number>()
+  let reached = graph.byId.has(id) ? [id] : []
+  for (let steps = 0; reached.length; steps++) {
+    for (const at of reached) distances.set(at, steps)
+    const next = reached.flatMap((at) => [...closeFamily(graph, at)])
+    reached = [...new Set(next)].filter((other) => !distances.has(other))
+  }
+  return distances
 }
 
 export interface Filter {
   /** Names of the family sides to show; empty shows every side. */
   sides: string[]
-  /** The oldest and the youngest generation to show (0 is the oldest of all); null shows all. */
-  generations: [first: number, last: number] | null
+  /** Only the people at most this many steps from somebody (see `distancesFrom`); null for any distance. */
+  within: { of: string; steps: number } | null
 }
 
-export const NO_FILTER: Filter = { sides: [], generations: null }
+export const NO_FILTER: Filter = { sides: [], within: null }
 
 /** The people a filter leaves on show, or null when it hides nobody. */
 export function visiblePeople(graph: Graph<PersonLinks>, filter: Filter): Set<string> | null {
@@ -285,9 +294,10 @@ export function visiblePeople(graph: Graph<PersonLinks>, filter: Filter): Set<st
     visible = new Set()
     for (const side of familySides(graph)) if (filter.sides.includes(side.name)) for (const id of side.shown) visible.add(id)
   }
-  if (filter.generations !== null) {
-    const between = generationsBetween(graph, ...filter.generations)
-    visible = visible ? new Set([...visible].filter((id) => between.has(id))) : between
+  if (filter.within !== null && graph.byId.has(filter.within.of)) {
+    const { of, steps } = filter.within
+    const near = new Set([...distancesFrom(graph, of)].filter(([, distance]) => distance <= steps).map(([id]) => id))
+    visible = visible ? new Set([...visible].filter((id) => near.has(id))) : near
   }
   return visible && visible.size < graph.people.length ? visible : null
 }

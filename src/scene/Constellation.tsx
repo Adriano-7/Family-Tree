@@ -206,8 +206,10 @@ function Scene({
       void camera.setLookAt(x, y + 0.8, z + FOCUS_DISTANCE, x, y - 0.6, z, animate)
       void camera.setFocalOffset(panelBeside ? PANEL_OFFSET : 0, 0, 0, animate)
     } else {
-      if (!started.current || requested?.target === 'home') frameStart(animate)
-      else if (requested || viewChanged) frame([], animate)
+      // Everybody may have been asked for before the sky was ready.
+      const arriving = !started.current
+      if (requested?.target === 'home' || (arriving && cameraRequest?.target !== 'everyone')) frameStart(animate)
+      else if (arriving || requested || viewChanged) frame([], animate)
       void camera.setFocalOffset(0, 0, 0, animate)
     }
     started.current = true

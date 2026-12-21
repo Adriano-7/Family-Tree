@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react'
 import type { Filter } from '../data/graph'
-import { GenerationFilter } from '../ui/Filters'
+import { type Center, DistanceFilter } from '../ui/Filters'
 import { HomeIcon, PlusIcon, WholeTreeIcon } from '../ui/icons'
 import { strings } from '../ui/strings'
 import type { Labels } from './labels'
@@ -9,9 +9,10 @@ interface Props {
   ref: Ref<HTMLElement>
   /** Whether the home person is in the tree, to go back to. */
   hasHome: boolean
+  /** Who distances are counted from, if anybody. */
+  center: Center | null
   /** Whether there is anybody to look at. */
   hasPeople: boolean
-  generationCount: number
   filter: Filter
   onFilter: (filter: Filter) => void
   labels: Labels
@@ -22,12 +23,12 @@ interface Props {
   addDisabled: boolean
 }
 
-/** The bar at the bottom: where to look, which generations to show, what to write, and adding a person. */
+/** The bar at the bottom: where to look, how far from somebody, what to write, and adding a person. */
 export function Dock({
   ref,
   hasHome,
+  center,
   hasPeople,
-  generationCount,
   filter,
   onFilter,
   labels,
@@ -58,7 +59,7 @@ export function Dock({
             <IconButton label={strings.wholeTree} onClick={onWholeTree}>
               <WholeTreeIcon />
             </IconButton>
-            <GenerationFilter generationCount={generationCount} filter={filter} onChange={onFilter} />
+            {center && <DistanceFilter center={center} filter={filter} onChange={onFilter} />}
             <button
               ref={menuButton}
               type="button"
