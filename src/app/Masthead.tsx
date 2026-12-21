@@ -15,13 +15,25 @@ interface Props {
   status: LoadStatus
   onPick: (id: string) => void
   onSides: (names: string[]) => void
+  /** Brings back everybody the view leaves out. */
+  onShowEveryone: () => void
   /** Trial mode: this browser keeps changes of its own, which can be thrown away. */
   hasLocalChanges: boolean
   onDiscardLocalChanges: () => void
 }
 
 /** The title with the count of people, the search, the sides of the family and what is on show. */
-export function Masthead({ ref, graph, view, status, onPick, onSides, hasLocalChanges, onDiscardLocalChanges }: Props) {
+export function Masthead({
+  ref,
+  graph,
+  view,
+  status,
+  onPick,
+  onSides,
+  onShowEveryone,
+  hasLocalChanges,
+  onDiscardLocalChanges,
+}: Props) {
   const total = graph.people.length
   const shown = view.shown.people.length
   return (
@@ -32,6 +44,12 @@ export function Masthead({ ref, graph, view, status, onPick, onSides, hasLocalCh
           <span className="count" aria-live="polite">
             {shown < total ? strings.shownOf(shown, total) : strings.people(total)}
           </span>
+        )}
+        {/* Not while choosing a second person: it would give up the choice. */}
+        {shown < total && !view.relatingFrom && (
+          <button type="button" className="quiet" onClick={onShowEveryone}>
+            {strings.showEveryone}
+          </button>
         )}
       </div>
       {total === 0 && <p>{status === 'ready' ? strings.empty : status === 'failed' ? strings.loadFailed : strings.loading}</p>}

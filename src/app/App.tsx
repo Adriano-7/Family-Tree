@@ -119,6 +119,7 @@ export default function App() {
         status={tree.status}
         onPick={pick}
         onSides={chooseSides}
+        onShowEveryone={() => lookAt('everyone')}
         hasLocalChanges={tree.hasLocalChanges}
         onDiscardLocalChanges={() => {
           tree.discardLocalChanges()

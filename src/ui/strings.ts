@@ -9,6 +9,7 @@ export const strings = {
   loadFailed: 'Não foi possível carregar a árvore genealógica. Verifique a ligação e recarregue a página.',
   notFound: 'Esta pessoa não está na árvore.',
   people: (n: number) => `${n} ${n === 1 ? 'pessoa' : 'pessoas'}`,
+  showEveryone: 'Ver todos',
   shownOf: (shown: number, total: number) => `${shown} de ${total}`,
 
   // Search
