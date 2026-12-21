@@ -30,14 +30,6 @@ export const WholeTreeIcon = () => (
   </Icon>
 )
 
-/** Somebody in the middle, and how far around them to look. */
-export const DistanceIcon = () => (
-  <Icon>
-    <circle cx="10" cy="10" r="1.7" />
-    <path d="M10 5.6a4.4 4.4 0 1 0 4.4 4.4M10 2a8 8 0 1 0 8 8" />
-  </Icon>
-)
-
 export const PlusIcon = () => (
   <Icon>
     <path d="M10 4v12M4 10h12" />

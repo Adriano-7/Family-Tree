@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react'
 import type { FamilySide, Filter } from '../data/graph'
 import type { Person } from '../data/types'
 import { callName } from './format'
-import { DistanceIcon } from './icons'
 import { strings } from './strings'
 
 interface SideProps {
@@ -51,7 +50,7 @@ export function DistanceFilter({ person, furthest, within, onChange }: DistanceP
   const choose = (wanted: number) => onChange(wanted < furthest ? { of: person.id, steps: wanted } : null)
   return (
     <div className="slider" title={label}>
-      <DistanceIcon />
+      <output>{steps === furthest ? strings.filterAnyDistanceShort : label}</output>
       <input
         type="range"
         min={1}
@@ -62,7 +61,6 @@ export function DistanceFilter({ person, furthest, within, onChange }: DistanceP
         style={{ '--filled': `${((steps - 1) / (furthest - 1)) * 100}%` } as CSSProperties}
         onChange={(e) => choose(Number(e.target.value))}
       />
-      <output>{steps}</output>
     </div>
   )
 }

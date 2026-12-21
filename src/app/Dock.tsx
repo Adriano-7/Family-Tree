@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type Ref, useCallback, useEffect, useRef, useState } from 'react'
+import { type ButtonHTMLAttributes, type KeyboardEvent, type Ref, useCallback, useEffect, useRef, useState } from 'react'
 import type { Filter } from '../data/graph'
 import { DistanceFilter } from '../ui/Filters'
 import { HomeIcon, PlusIcon, WholeTreeIcon } from '../ui/icons'
@@ -52,54 +52,54 @@ export function Dock({
     <>
       <nav className="dock" ref={ref} aria-label={strings.dock}>
         {hasHome && (
-          <IconButton label={strings.myFamily} onClick={onHome}>
+          <DockButton label={strings.home} short={strings.homeShort} onClick={onHome}>
             <HomeIcon />
-          </IconButton>
+          </DockButton>
         )}
         {hasPeople && (
           <>
-            <IconButton label={strings.wholeTree} onClick={onWholeTree}>
+            <DockButton label={strings.wholeTree} short={strings.wholeTreeShort} onClick={onWholeTree}>
               <WholeTreeIcon />
-            </IconButton>
+            </DockButton>
             {center && <DistanceFilter {...center} within={within} onChange={onWithin} />}
-            <button
+            <DockButton
               ref={menuButton}
-              type="button"
-              className="icon text"
-              aria-label={strings.labels}
-              title={strings.labels}
+              label={strings.labels}
+              short={strings.labelsShort}
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               // Keeps the click that closes the menu from reopening it straight away.
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              Aa
-            </button>
+              <span className="letters" aria-hidden="true">
+                Aa
+              </span>
+            </DockButton>
           </>
         )}
-        <IconButton label={strings.addPerson} disabled={addDisabled} onClick={onAdd}>
+        <DockButton label={strings.addPerson} short={strings.addPersonShort} disabled={addDisabled} onClick={onAdd}>
           <PlusIcon />
-        </IconButton>
+        </DockButton>
       </nav>
       {menuOpen && <LabelsMenu labels={labels} onChange={onLabels} onClose={closeMenu} onDismiss={dismissMenu} />}
     </>
   )
 }
 
-function IconButton({
-  label,
-  children,
-  ...rest
-}: {
+interface DockButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  ref?: Ref<HTMLButtonElement>
+  /** What the button does, in full: its name, and the tip shown under the pointer. */
   label: string
-  children: ReactNode
-  disabled?: boolean
-  onClick: () => void
-}) {
+  /** The word written under the icon. */
+  short: string
+}
+
+function DockButton({ label, short, children, ...rest }: DockButtonProps) {
   return (
-    <button type="button" className="icon" aria-label={label} title={label} {...rest}>
+    <button type="button" aria-label={label} title={label} {...rest}>
       {children}
+      <small>{short}</small>
     </button>
   )
 }
