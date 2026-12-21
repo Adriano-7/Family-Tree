@@ -38,6 +38,8 @@ interface Props {
   generationCount: number
   selectedId: string | null
   onSelect: (id: string) => void
+  /** The empty sky was tapped (not dragged). */
+  onMiss: () => void
   /** Who the camera starts on; empty to start on everybody on show. */
   startIds: string[]
   /** Whoever the view is about: a tree too big to be seen at once is seen around them. */
@@ -125,6 +127,7 @@ export default function Constellation(props: Props) {
         camera={{ fov: FOV, near: 0.1, far: 4000, position: [0, 0, 60] }}
         gl={{ antialias: true }}
         aria-hidden="true"
+        onPointerMissed={(e) => e.type === 'click' && props.onMiss()}
       >
         <Scene {...props} minimap={minimap} mover={mover} />
       </Canvas>

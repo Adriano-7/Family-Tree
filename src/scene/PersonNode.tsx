@@ -34,6 +34,8 @@ const LABEL_HEIGHT = 0.62
 /** Beyond this distance names stop shrinking with distance (up to GROW_MAX times their size). */
 const GROW_FROM = 26
 const GROW_MAX = 2.7
+/** Where somebody can be pointed at: the disc and the name under it, stopping short of the next person in the row. */
+const TOUCH = { width: 2.9, height: 3.6, y: -0.6 }
 /** A click that dragged further than this (in pixels) was a pan, not a choice. */
 const CLICK_SLOP = 6
 /** Closer than this to where it is going, a fading or growing star has arrived: no more frames are drawn for it. */
@@ -133,8 +135,13 @@ export function PersonNode({ person, position, tint, emphasis, active, labels, o
           <ringGeometry args={[RADIUS, RADIUS + 0.07, 64]} />
           <meshBasicMaterial ref={ring} color={tint} toneMapped={false} />
         </mesh>
+        <mesh renderOrder={2}>
+          <circleGeometry args={[RADIUS, 48]} />
+          <meshBasicMaterial ref={disc} map={photo ?? initials} toneMapped={false} />
+        </mesh>
+        {/* Never drawn, only felt: a small disc is hard to hit with a finger. */}
         <mesh
-          renderOrder={2}
+          position-y={TOUCH.y}
           onPointerOver={(e) => {
             e.stopPropagation()
             onHover(person.id)
@@ -145,8 +152,8 @@ export function PersonNode({ person, position, tint, emphasis, active, labels, o
             if (e.delta < CLICK_SLOP) onSelect(person.id)
           }}
         >
-          <circleGeometry args={[RADIUS, 48]} />
-          <meshBasicMaterial ref={disc} map={photo ?? initials} toneMapped={false} />
+          <planeGeometry args={[TOUCH.width, TOUCH.height]} />
+          <meshBasicMaterial visible={false} />
         </mesh>
         <group ref={nameGroup}>
           <LabelPlane material={fullName} texture={fullTexture} />

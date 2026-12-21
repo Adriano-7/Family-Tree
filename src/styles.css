@@ -2046,14 +2046,37 @@ button:disabled {
     flex-wrap: wrap;
     align-items: center;
     gap: 1rem;
-    clear: both;
-    padding: 0.4rem 1.25rem 0;
+    padding: 1.6rem 1.25rem 0;
   }
 
   .person-names {
     flex: 1;
     min-width: 11rem;
+    padding: 0 1.75rem 0 0;
+  }
+
+  /* Always in the corner, whatever has been scrolled, and taking no room from what it lies on. */
+  .panel.person .close {
+    top: 0.25rem;
+    z-index: 2;
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0.25rem 0.4rem -3rem 0;
     padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  /* The circle is smaller than what a finger can hit. */
+  .panel.person .close::before {
+    content: '';
+    position: absolute;
+    inset: 0.35rem;
+    z-index: -1;
+    border-radius: 50%;
+    background: rgb(44 44 47 / 0.92);
   }
 
   .panel.person h2 {
@@ -2085,6 +2108,83 @@ button:disabled {
   .save-bar {
     margin: 1.75rem -1.25rem 0;
     padding: 0.9rem 1.25rem;
+  }
+}
+
+/* Fingers need about 44px. Where a button that big would look clumsy, only the area around it grows. */
+@media (max-width: 899px), (pointer: coarse) {
+  .masthead .sides button,
+  .person-sides .chip,
+  .focus button,
+  .chosen button {
+    position: relative;
+  }
+
+  .masthead .sides button::after,
+  .person-sides .chip::after,
+  .focus button::after,
+  .chosen button::after {
+    content: '';
+    position: absolute;
+    inset: -0.3rem -0.2rem;
+  }
+
+  .masthead .sides button,
+  .person-sides .chip {
+    min-height: 2.35rem;
+  }
+
+  .person-sides {
+    gap: 0.4rem;
+  }
+
+  .focus button {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .focus button::after {
+    inset: -0.4rem;
+  }
+
+  .title button.quiet {
+    margin: -0.8rem -0.5rem;
+    padding: 0.8rem 0.5rem;
+  }
+
+  .button,
+  button.primary,
+  button.quiet,
+  .menu button,
+  .undo-toast button,
+  .lightbox figcaption button {
+    min-height: 2.75rem;
+  }
+
+  .title button.quiet,
+  .trial button.quiet {
+    min-height: 0;
+  }
+
+  .lightbox figcaption button {
+    min-width: 2.75rem;
+  }
+
+  .edit-actions {
+    row-gap: 0;
+  }
+
+  .relatives a,
+  .search li,
+  .options li,
+  .add-relative-list li {
+    align-items: center;
+    min-height: 2.75rem;
+  }
+
+  .chosen button {
+    min-width: 2.4rem;
+    min-height: 2.35rem;
   }
 }
 

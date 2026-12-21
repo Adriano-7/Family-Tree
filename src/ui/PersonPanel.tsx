@@ -10,7 +10,7 @@ import { renderBio } from './bio'
 import { asset, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
 import { useEscapeKey, useMediaQuery, WIDE_SCREEN } from './hooks'
-import { FamilyIcon, LineIcon, RelationIcon } from './icons'
+import { CloseIcon, FamilyIcon, LineIcon, RelationIcon } from './icons'
 import { strings } from './strings'
 import { SHEET, useSheet } from './useSheet'
 
@@ -92,8 +92,8 @@ export function PersonPanel({
       {sheet && <div className="sheet-space" />}
       <div className="sheet">
         {sheet && <button type="button" className="grab" aria-label={strings.resizeSheet} onClick={toggleSheet} />}
-        <button type="button" className="close" onClick={onClose}>
-          {strings.close}
+        <button type="button" className="close" aria-label={strings.close} onClick={onClose}>
+          {sheet ? <CloseIcon /> : strings.close}
         </button>
         <header>
           {/* A new one for each portrait: the last person's does not stay on show while this one loads. */}

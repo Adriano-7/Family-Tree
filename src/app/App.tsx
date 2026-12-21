@@ -102,6 +102,10 @@ export default function App() {
             generationCount={graph.generationCount}
             selectedId={editing ? editing.person.id || null : (selected?.id ?? null)}
             onSelect={pick}
+            // Beside the tree the panel is in nobody's way; over it, a tap on the empty sky puts it away.
+            onMiss={() => {
+              if (!wide && !editing && selected) select(null)
+            }}
             startIds={view.startIds}
             aroundId={view.center?.person.id ?? null}
             // Somebody looking for a second person begins around the first: everybody at once is too small to tell apart.
