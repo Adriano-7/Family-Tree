@@ -11,6 +11,8 @@ interface Props {
   /** Everybody who may be chosen. */
   candidates: Person[]
   value: string[]
+  /** People shown first among the chosen who cannot be taken out here. */
+  fixed?: Person[]
   onChange: (ids: string[]) => void
   max?: number
   /** Something extra to show on each chosen person's tag. */
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** The chosen people as removable tags, and a box to find and add another. */
-export function PeoplePicker({ label, candidates, value, onChange, max = Infinity, tagExtra }: Props) {
+export function PeoplePicker({ label, candidates, value, fixed, onChange, max = Infinity, tagExtra }: Props) {
   const [query, setQuery] = useState('')
   const inputId = useId()
   const listId = useId()
@@ -43,8 +45,14 @@ export function PeoplePicker({ label, candidates, value, onChange, max = Infinit
   return (
     <div className="field picker">
       <label htmlFor={inputId}>{label}</label>
-      {value.length > 0 && (
+      {(value.length > 0 || !!fixed?.length) && (
         <ul className="chosen">
+          {fixed?.map((person) => (
+            <li key={person.id} className="fixed">
+              <Avatar person={person} />
+              {person.name}
+            </li>
+          ))}
           {value.map((id) => {
             const person = byId.get(id)
             const name = person?.name ?? id

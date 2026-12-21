@@ -26,7 +26,7 @@ interface Props {
 
 const sharedKey = (photo: SharedPhoto) => `${photo.owner}:${photo.src}`
 
-/** The person's own photos, then the ones others keep that they appear in; each with its caption and who else is in it. */
+/** The person's own photos, then the ones others keep that they appear in; each with its caption and who is in it. */
 export function PhotoList({ photos, shared, candidates, self, selfId, relativesOf, onPhotos, onShared, onAdd }: Props) {
   /** The photo whose people are being named: an own photo's key, or a shared photo's owner and address. */
   const [tagging, setTagging] = useState<string | null>(null)
@@ -54,6 +54,7 @@ export function PhotoList({ photos, shared, candidates, self, selfId, relativesO
               src={photo.preview}
               caption={photo.caption}
               tagged={photo.with}
+              fixed={SELF in photo.faces ? [asSelf(SELF)] : []}
               placed={Object.keys(photo.faces).length}
               candidates={candidates}
               onCaption={(caption) => changeOwn(photo.key, { caption })}
@@ -68,6 +69,7 @@ export function PhotoList({ photos, shared, candidates, self, selfId, relativesO
               src={asset(photo.thumb ?? photo.src)}
               caption={photo.caption}
               tagged={photo.with}
+              fixed={[...candidates.filter((c) => c.id === photo.owner), asSelf(selfId)].filter((p) => p.id in photo.faces)}
               placed={Object.keys(photo.faces).length}
               // Its owner is in it already.
               candidates={candidates.filter((c) => c.id !== photo.owner)}
@@ -121,6 +123,8 @@ interface PhotoRowProps {
   src: string
   caption: string
   tagged: string[]
+  /** The photo's owner and the person being edited, once they have a square: they leave with the photo, not from the list. */
+  fixed: Person[]
   /** How many people in it have a square. */
   placed: number
   candidates: Person[]
@@ -130,7 +134,7 @@ interface PhotoRowProps {
   onRemove: () => void
 }
 
-function PhotoRow({ src, caption, tagged, placed, candidates, onCaption, onTagged, onIdentify, onRemove }: PhotoRowProps) {
+function PhotoRow({ src, caption, tagged, fixed, placed, candidates, onCaption, onTagged, onIdentify, onRemove }: PhotoRowProps) {
   return (
     <li>
       <button type="button" className="photo-thumb" onClick={onIdentify} aria-label={strings.identifyPeople}>
@@ -146,7 +150,7 @@ function PhotoRow({ src, caption, tagged, placed, candidates, onCaption, onTagge
         {strings.removePhoto}
       </button>
       <div className="photo-with">
-        <PeoplePicker label={strings.photoWith} candidates={candidates} value={tagged} onChange={onTagged} />
+        <PeoplePicker label={strings.photoWith} candidates={candidates} value={tagged} fixed={fixed} onChange={onTagged} />
         <p className="photo-identify">
           <button type="button" className="quiet" onClick={onIdentify}>
             <IdentifyIcon />

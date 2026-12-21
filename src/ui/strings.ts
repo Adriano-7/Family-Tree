@@ -133,7 +133,7 @@ export const strings = {
   fieldPhotos: 'Mais fotografias',
   addPhotos: 'Adicionar fotografias',
   caption: 'Legenda',
-  photoWith: 'Quem mais aparece',
+  photoWith: 'Quem aparece',
   removePhoto: 'Remover',
   pickerPlaceholder: 'Escreva um nome para adicionar',
   pickerRemove: (name: string) => `Remover ${name}`,

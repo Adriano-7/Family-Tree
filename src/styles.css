@@ -971,6 +971,10 @@ button:disabled {
   font-size: 0.9rem;
 }
 
+.chosen li.fixed {
+  padding-right: 0.6rem;
+}
+
 .chosen button {
   padding: 0 0.4rem;
   border: 0;
