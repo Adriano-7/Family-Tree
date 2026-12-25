@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { HOME_DISTANCE, HOME_PERSON } from '../config'
+import { HOME_DISTANCE } from '../config'
 import { familySides, type Graph, NO_FILTER } from '../data/graph'
 import { computeLayout } from '../scene/layout'
 import { readAddress, writeAddress } from '../ui/address'
@@ -24,8 +24,9 @@ import {
  * @param loaded whether the people have arrived (the address is read then)
  * @param selectedId whoever is open: somebody opened from outside the view (by a search or a
  *   link) brings back the whole tree, so they can be seen
+ * @param homeId who the visit starts at, and Início goes back to
  */
-export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | null) {
+export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | null, homeId: string) {
   const [state, setState] = useState<ViewState>(WHOLE_TREE)
 
   // Adjusting state while rendering, as React recommends, so the first frame already shows it.
@@ -33,7 +34,7 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
   if (loaded && !addressRead) {
     setAddressRead(true)
     const address = readAddress(window.location.pathname)
-    setState(address ? viewFromAddress(address, graph) : homeView(graph, HOME_PERSON, HOME_DISTANCE))
+    setState(address ? viewFromAddress(address, graph) : homeView(graph, homeId, HOME_DISTANCE))
   }
 
   const derived = useMemo(() => deriveView(graph, state), [graph, state])
@@ -46,8 +47,8 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
 
   const shown = useMemo(() => (visible ? subgraph(graph, visible) : graph), [graph, visible])
   const layout = useMemo(() => computeLayout(shown), [shown])
-  const startIds = useMemo(() => startingIds(graph, state, visible, HOME_PERSON), [graph, state, visible])
-  const center = useMemo(() => distanceCenter(graph, state, HOME_PERSON), [graph, state])
+  const startIds = useMemo(() => startingIds(graph, state, visible, homeId), [graph, state, visible, homeId])
+  const center = useMemo(() => distanceCenter(graph, state, homeId), [graph, state, homeId])
   const sides = useMemo(() => familySides(graph), [graph])
 
   return {
@@ -72,7 +73,7 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     startRelating: (id: string) => setState({ filter: NO_FILTER, focus: null, relatingFrom: id }),
     clearFocus: () => setState(withoutFocus),
     showWholeTree: () => setState(WHOLE_TREE),
-    showHome: () => setState(homeView(graph, HOME_PERSON, HOME_DISTANCE)),
+    showHome: () => setState(homeView(graph, homeId, HOME_DISTANCE)),
   }
 }
 

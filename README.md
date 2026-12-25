@@ -9,6 +9,7 @@ A family tree the whole family can browse and edit in the browser. Each person i
 ## What it does
 
 - **Browse**: drag and zoom around the tree, jump back to your own household, or fit the whole tree on screen.
+  Anyone can make the tree start at somebody else (Começar aqui in their panel), in their own browser.
 - **Search**: find anyone by name or nickname, or by words in their story.
 - **Filter**: show one or more sides of the family (each choice has its own address, like `/machado` or `/machado+magalhaes`), only the people within a few steps of the home person (or of whoever's family is on show), one person's lineage (ancestors and descendants) or all of their relatives.
 - **Kinship**: pick two people and the site says how they are related.

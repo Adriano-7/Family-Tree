@@ -58,12 +58,13 @@ function subjectOf(graph: Graph, { focus, relatingFrom }: ViewState): { id: stri
 
 /**
  * Distances are counted from the person the view is about (whoever's line or family is on show, or
- * the first of two being related), and reach as far as it goes; otherwise from the home person.
- * Null when they are not in the tree.
+ * the first of two being related), and reach as far as it goes; otherwise from whoever the distance
+ * on show is counted from (the visit may have been set to start at somebody else since), or else
+ * from the home person. Null when none of them is in the tree.
  */
 export function distanceCenter(graph: Graph, state: ViewState, homeId: string): Center | null {
   const subject = subjectOf(graph, state)
-  const person = graph.byId.get(subject?.id ?? homeId)
+  const person = [subject?.id, state.filter.within?.of, homeId].flatMap((id) => (id && graph.byId.get(id)) || [])[0]
   if (!person) return null
   const distances = distancesFrom(graph, person.id)
   const reached = [...(subject?.people ?? distances.keys())]

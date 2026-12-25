@@ -680,14 +680,14 @@ button {
   margin-top: 1.5rem;
 }
 
-.person-views div {
+.view-tiles {
   display: grid;
   /* As wide as their words need, sharing what is left: the last one is the longest. */
   grid-template-columns: 1fr 1fr auto;
   gap: 0.5rem;
 }
 
-.person-views button {
+.view-tiles button {
   display: grid;
   justify-items: center;
   align-content: center;
@@ -703,8 +703,59 @@ button {
   transition: background-color 0.15s;
 }
 
-.person-views button:hover {
+.view-tiles button:hover {
   background: rgb(255 255 255 / 0.16);
+}
+
+/* Where the tree starts, under the ways to see it: the house of Início, quiet until it is chosen,
+   then filled in, warm like the dates. */
+.start-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  padding: 0.35rem 0;
+  border: 0;
+  background: none;
+  color: var(--haze);
+  font-size: 0.85rem;
+  transition: color 0.15s;
+}
+
+.start-here:hover {
+  color: var(--paper);
+}
+
+.starts-here {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+  padding: 0.35rem 0;
+  font-size: 0.85rem;
+}
+
+.starts-here svg {
+  flex: none;
+  color: var(--warm);
+}
+
+.starts-here.just-chosen svg {
+  animation: start-set 0.45s cubic-bezier(0.3, 1.5, 0.5, 1);
+  transform-origin: 50% 80%;
+}
+
+/* The keyboard is brought here once it is done: the ring hugs the words. */
+.starts-here p {
+  border-radius: 2px;
+  line-height: 1.35;
+}
+
+@keyframes start-set {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
 }
 
 /* ---- buttons ------------------------------------------------------------ */
@@ -2411,7 +2462,8 @@ button:disabled {
   button.quiet,
   .menu button,
   .undo-toast button,
-  .photo-actions button {
+  .photo-actions button,
+  .start-here {
     min-height: 2.75rem;
   }
 
@@ -2454,7 +2506,8 @@ button:disabled {
   }
 
   .face.named,
-  .spinner {
+  .spinner,
+  .starts-here.just-chosen svg {
     animation: none;
   }
 

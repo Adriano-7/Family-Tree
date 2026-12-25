@@ -63,6 +63,14 @@ describe('the distance in somebody’s family', () => {
     expect(distanceCenter(graph, WHOLE_TREE, 'ninguem')).toBeNull()
   })
 
+  it('keeps counting from the person of the distance on show when the visit is set to start at somebody else', () => {
+    const nearFilho = homeView(graph, 'filho', 1)
+    expect(distanceCenter(graph, nearFilho, 'tio')).toMatchObject({ person: { id: 'filho' } })
+    // Somebody no longer in the tree counts for nothing.
+    const gone = { ...WHOLE_TREE, filter: { ...nearFilho.filter, within: { of: 'ninguem', steps: 1 } } }
+    expect(distanceCenter(graph, gone, 'tio')).toMatchObject({ person: { id: 'tio' } })
+  })
+
   it('narrows the family without leaving it, and is dropped with it', () => {
     const near = withDistance(family, { of: 'tio', steps: 2 })
     expect(near.focus).toEqual(family.focus)

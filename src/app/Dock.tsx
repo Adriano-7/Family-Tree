@@ -1,6 +1,8 @@
 import { type ButtonHTMLAttributes, type Ref, useRef, useState } from 'react'
 import type { Filter } from '../data/graph'
+import type { Person } from '../data/types'
 import { DistanceFilter } from '../ui/Filters'
+import { callName } from '../ui/format'
 import { HomeIcon, PlusIcon, WholeTreeIcon } from '../ui/icons'
 import { Menu } from '../ui/Menu'
 import { strings } from '../ui/strings'
@@ -9,8 +11,8 @@ import type { Center } from './view'
 
 interface Props {
   ref: Ref<HTMLElement>
-  /** Whether the home person is in the tree, to go back to. */
-  hasHome: boolean
+  /** Who the tree starts at, to go back to (when they are in the tree). */
+  home: Person | undefined
   /** Who distances are counted from, if anybody. */
   center: Center | null
   /** Whether there is anybody to look at. */
@@ -29,7 +31,7 @@ interface Props {
 /** The bar at the bottom: where to look, how far from somebody, what to write, and adding a person. */
 export function Dock({
   ref,
-  hasHome,
+  home,
   center,
   hasPeople,
   within,
@@ -47,8 +49,8 @@ export function Dock({
   return (
     <>
       <nav className="dock" ref={ref} aria-label={strings.dock}>
-        {hasHome && (
-          <DockButton label={strings.home} short={strings.homeShort} onClick={onHome}>
+        {home && (
+          <DockButton label={strings.home(callName(home))} short={strings.homeShort} onClick={onHome}>
             <HomeIcon />
           </DockButton>
         )}

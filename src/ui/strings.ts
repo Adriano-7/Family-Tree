@@ -22,7 +22,7 @@ export const strings = {
 
   // View controls
   dock: 'Vista e filtros',
-  home: 'Voltar ao início',
+  home: (name: string) => `Voltar ao início (${name})`,
   homeShort: 'Início',
   wholeTree: 'Ver todos na árvore',
   wholeTreeShort: 'Todos',
@@ -42,6 +42,11 @@ export const strings = {
 
   // A closer look: a direct line, a whole family, or how two people are related
   showInTree: 'Ver na árvore',
+  // Where the tree starts, in this browser
+  startHere: 'Começar aqui',
+  startHereHelp: (name: string) => `A árvore passa a abrir em ${name}, neste dispositivo`,
+  startsHere: 'A árvore começa aqui',
+  startsHereChosen: 'A árvore começa aqui, neste dispositivo',
   showLine: 'Linhagem',
   showLineHelp: 'Ver só os antepassados e os descendentes desta pessoa',
   showFamily: 'Família',

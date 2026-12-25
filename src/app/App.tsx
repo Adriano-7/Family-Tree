@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import { HOME_PERSON } from '../config'
 import { type Draft, draftRelative, type PhotoEdit, type Relative } from '../data/edit'
 import type { Filter } from '../data/graph'
 import { createStore } from '../data/store'
@@ -14,6 +13,7 @@ import { Dock } from './Dock'
 import { useLabels } from './labels'
 import { Masthead } from './Masthead'
 import { usePhotoOrder } from './photoOrder'
+import { useStart } from './start'
 import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
 import { deriveView, type ViewState, withDistance, withSides } from './view'
@@ -31,7 +31,8 @@ export default function App() {
   const tree = useFamilyTree(store, { pauseReloads: editing !== null })
   const { graph } = tree
   const selected = selectedId ? graph.byId.get(selectedId) : undefined
-  const view = useTreeView(graph, tree.people !== null, selected?.id ?? null)
+  const start = useStart(graph)
+  const view = useTreeView(graph, tree.people !== null, selected?.id ?? null, start.home)
   // The faces wait for the stars they are drawn on: on a slow connection they would only delay them.
   const [sceneLoaded, setSceneLoaded] = useState(false)
   useEffect(() => void scene.then(() => setSceneLoaded(true)), [])
@@ -141,7 +142,7 @@ export default function App() {
         {tree.people !== null && (
           <Dock
             ref={dock}
-            hasHome={graph.byId.has(HOME_PERSON)}
+            home={graph.byId.get(start.home)}
             center={view.center}
             hasPeople={total > 0}
             within={view.filter.within}
@@ -195,6 +196,8 @@ export default function App() {
                 select(null)
               }}
               onEditPhoto={tree.editPhoto}
+              startsHere={selected.id !== start.home ? false : start.chosen ? 'chosen' : 'usually'}
+              onStart={() => start.choose(selected.id)}
             />
           )
         )}

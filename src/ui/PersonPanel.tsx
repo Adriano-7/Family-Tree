@@ -7,11 +7,12 @@ import { personHref } from './address'
 import { AddRelative } from './AddRelative'
 import { Avatar } from './Avatar'
 import { renderBio } from './bio'
-import { asset, lifeDates, lifeYears } from './format'
+import { asset, callName, lifeDates, lifeYears } from './format'
 import { Gallery } from './Gallery'
 import { useEscapeKey, useMediaQuery, WIDE_SCREEN } from './hooks'
 import { CloseIcon, FamilyIcon, LineIcon, PlusIcon, RelationIcon } from './icons'
 import { Menu } from './Menu'
+import { StartHere } from './StartHere'
 import { strings } from './strings'
 import { SHEET, useSheet } from './useSheet'
 
@@ -35,6 +36,10 @@ interface Props {
   onRelate: () => void
   /** Saves who is in a photo and where, straight from the photo viewer. */
   onEditPhoto: (edit: PhotoEdit) => Promise<void>
+  /** Whether the tree starts at this person: as it does for everybody, by this browser's choice, or not. */
+  startsHere: 'usually' | 'chosen' | false
+  /** Makes the tree start at this person, in this browser. */
+  onStart: () => void
 }
 
 /** Everything about one person: dates, story, photos, relatives, and ways to change them. */
@@ -51,6 +56,8 @@ export function PersonPanel({
   onShowFamily,
   onRelate,
   onEditPhoto,
+  startsHere,
+  onStart,
 }: Props) {
   const panel = useRef<HTMLElement>(null)
   const id = person.id
@@ -123,7 +130,7 @@ export function PersonPanel({
           )}
           <section className="person-views" aria-labelledby="person-views">
             <h3 id="person-views">{strings.showInTree}</h3>
-            <div>
+            <div className="view-tiles">
               <button type="button" title={strings.showFamilyHelp} onClick={onShowFamily}>
                 <FamilyIcon />
                 {strings.showFamily}
@@ -137,6 +144,7 @@ export function PersonPanel({
                 {strings.showRelation}
               </button>
             </div>
+            <StartHere key={id} name={callName(person)} startsHere={startsHere} onStart={onStart} />
           </section>
           {story && <div className="story" dangerouslySetInnerHTML={{ __html: story }} />}
           {/* Always there, so a photo stays open when its last person is taken out of it. Starts afresh for each person. */}

@@ -24,6 +24,13 @@ export const HomeIcon = () => (
   </Icon>
 )
 
+/** The house of Início, filled in: where the tree starts. */
+export const HomeFilledIcon = () => (
+  <Icon>
+    <path d="M10 3.5 3.5 9h2v7h9V9h2Z" fill="currentColor" />
+  </Icon>
+)
+
 export const WholeTreeIcon = () => (
   <Icon>
     <path d="M3.5 7V3.5H7M13 3.5h3.5V7M16.5 13v3.5H13M7 16.5H3.5V13" />
