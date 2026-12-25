@@ -27,13 +27,17 @@ if (!photos) console.warn('No backups/photos-<date>/ folder: the people are show
 // Trial mode, whatever .env.local or the shell say: no database address and key, no analytics.
 for (const key of Object.keys(process.env)) if (key.startsWith('VITE_')) delete process.env[key]
 
+/** What the photos are saved as: WebP, or JPEG when they were added from a browser that cannot write WebP (Safari). */
+const PHOTO_TYPES: Record<string, string> = { '.webp': 'image/webp', '.jpg': 'image/jpeg' }
+
 /** Serves the backed-up photos from the root of the site, where the paths in the backup point (maria/thumb-….webp). */
 function backupPhotos(root: string): Plugin {
   const serve: Connect.NextHandleFunction = (req, res, next) => {
     const file = path.join(root, decodeURIComponent((req.url ?? '').split('?')[0]))
-    if (!file.startsWith(root + path.sep) || !file.endsWith('.webp') || !fs.existsSync(file)) return next()
+    const type = PHOTO_TYPES[path.extname(file)]
+    if (!file.startsWith(root + path.sep) || !type || !fs.existsSync(file)) return next()
     // Like the photo bucket: every upload has a new name, so it can be kept for good.
-    res.setHeader('Content-Type', 'image/webp')
+    res.setHeader('Content-Type', type)
     res.setHeader('Cache-Control', 'public, max-age=31536000')
     fs.createReadStream(file).pipe(res)
   }

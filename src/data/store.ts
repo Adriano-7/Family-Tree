@@ -131,7 +131,8 @@ function supabaseStore(projectUrl: string, key: string): Store {
     },
     async uploadImage(personId, kind, blob) {
       const unique = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-      const path = `${personId}/${kind}-${unique}.webp`
+      // WebP, but JPEG from a browser that cannot write WebP (see prepareImage).
+      const path = `${personId}/${kind}-${unique}.${blob.type === 'image/jpeg' ? 'jpg' : 'webp'}`
       await request(`/storage/v1/object/${BUCKET}/${path}`, {
         method: 'POST',
         headers: { 'Content-Type': blob.type || 'image/webp', 'Cache-Control': 'max-age=31536000' },

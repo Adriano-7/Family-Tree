@@ -30,4 +30,19 @@ describe('the online store', () => {
     expect(changed).not.toBe(first)
     expect(changed[0].name).toBe('Ana Maria')
   })
+
+  it('names a picture after what it is: WebP, or JPEG from a browser that cannot write WebP', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', 'https://family.supabase.co')
+    vi.stubEnv('VITE_SUPABASE_KEY', 'key')
+    const fetch = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response('{}'))
+    vi.stubGlobal('fetch', fetch)
+    const store = createStore()
+
+    const webp = await store.uploadImage('ana', 'photo', new Blob(['x'], { type: 'image/webp' }))
+    const jpeg = await store.uploadImage('ana', 'photo', new Blob(['x'], { type: 'image/jpeg' }))
+    expect(webp).toMatch(/\/photos\/ana\/photo-\w+\.webp$/)
+    expect(jpeg).toMatch(/\/photos\/ana\/photo-\w+\.jpg$/)
+    const [, init] = fetch.mock.calls[1]
+    expect(new Headers(init?.headers).get('Content-Type')).toBe('image/jpeg')
+  })
 })

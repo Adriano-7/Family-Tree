@@ -44,9 +44,28 @@ export async function prepareImage(file: Blob, size: (typeof IMAGE_SIZES)[keyof 
   const top = cover ? (height - drawnHeight) * 0.25 : 0
   canvas.getContext('2d')!.drawImage(bitmap, (width - drawnWidth) / 2, top, drawnWidth, drawnHeight)
   bitmap.close()
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.84))
+  const blob = await encode(canvas)
   if (!blob) throw new TreeError('unreadable-image', 'the canvas could not be encoded')
   return { blob, width, height }
+}
+
+/**
+ * Whether this browser writes WebP. Safari does not: asked for it, it hands back a PNG, many times
+ * larger (a photo can outgrow what the photo store takes), so it is asked for a JPEG instead.
+ */
+let writesWebp = true
+
+const toBlob = (canvas: HTMLCanvasElement, type: string, quality: number) =>
+  new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality))
+
+/** The picture as WebP, or else as JPEG (where see-through parts turn black, like the sky). */
+async function encode(canvas: HTMLCanvasElement): Promise<Blob | null> {
+  if (writesWebp) {
+    const webp = await toBlob(canvas, 'image/webp', 0.84)
+    if (webp?.type === 'image/webp') return webp
+    writesWebp = false
+  }
+  return toBlob(canvas, 'image/jpeg', 0.86)
 }
 
 /** The picture as a `data:` address, to keep it inside a text record (trial mode). */
