@@ -263,9 +263,14 @@ export function familySides(graph: Graph<PersonLinks>): FamilySide[] {
     .map(({ name, line }) => ({ name, line, shown: withPartners(graph, line) }))
 }
 
+/** How much further than their steps somebody is who is neither this person's family nor their partner's. */
+const NOT_FAMILY = 2
+
 /**
  * How many steps away from this person everybody connected to them is (they are at 0). A step is
  * one line of the tree: to a parent, a child or a partner. So a brother is at 2 and a first cousin at 4.
+ * Their own family and their partner's come first: the family of anybody else who married in, like
+ * the parents of a brother's wife, counts as further away.
  */
 export function distancesFrom(graph: Graph<PersonLinks>, id: string): Map<string, number> {
   const distances = new Map<string, number>()
@@ -275,6 +280,8 @@ export function distancesFrom(graph: Graph<PersonLinks>, id: string): Map<string
     const next = reached.flatMap((at) => [...closeFamily(graph, at)])
     reached = [...new Set(next)].filter((other) => !distances.has(other))
   }
+  const family = new Set([id, ...(graph.spouses.get(id) ?? [])].flatMap((one) => [...connected(graph, one)]))
+  for (const [other, steps] of distances) if (!family.has(other)) distances.set(other, steps + NOT_FAMILY)
   return distances
 }
 

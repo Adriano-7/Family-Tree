@@ -272,6 +272,30 @@ describe('family sides and filters', () => {
     expect(distancesFrom(g, 'nobody').size).toBe(0)
   })
 
+  it("counts the family of a relative's partner as further away, but not that of one's own partner", () => {
+    const g = buildGraph([
+      ...family(),
+      person('brother', ['mum', 'dad']),
+      person('wife', ['her dad'], ['brother']),
+      person('her dad'),
+      person('her sister', ['her dad'], ['her sister’s husband']),
+      person('her sister’s husband', ['his mum']),
+      person('his mum'),
+    ])
+    const mine = distancesFrom(g, 'me')
+    expect(mine.get('wife')).toBe(3)
+    expect(mine.get('her dad')).toBe(4 + 2)
+    expect(mine.get('her sister')).toBe(5 + 2)
+    // The wife's own family is close to her husband; the family her sister married into is not.
+    const his = distancesFrom(g, 'brother')
+    expect(his.get('her dad')).toBe(2)
+    expect(his.get('her sister')).toBe(3)
+    expect(his.get('her sister’s husband')).toBe(4)
+    expect(his.get('his mum')).toBe(5 + 2)
+    // Somebody who married in, with no parents in the tree, is close to the whole family of their partner.
+    expect(distancesFrom(g, 'dad').get('uncle')).toBe(3)
+  })
+
   it('shows only the people near somebody', () => {
     const g = buildGraph([...family(), person('stranger')])
     const near = (steps: number) => visiblePeople(g, { ...NO_FILTER, within: { of: 'me', steps } })
