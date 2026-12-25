@@ -10,6 +10,7 @@ import { PhotoFaces } from './photo/PhotoFaces'
 import { closeRelatives } from './photo/suggest'
 import { preload } from './preload'
 import { strings } from './strings'
+import { useSwipe } from './useSwipe'
 
 const keyOf = (photo: PersonPhoto) => `${photo.owner}:${photo.src}`
 const peopleOf = (photo: PersonPhoto): PhotoPeople => ({ with: photo.with ?? [], faces: photo.faces ?? {} })
@@ -45,6 +46,8 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
   const [keepUndo, setKeepUndo] = useState(false)
   /** Somebody whose name under the photo is pointed at: their face is picked out. */
   const [highlight, setHighlight] = useState<string | null>(null)
+  /** A photo swiped to comes in from the side it was pulled towards. */
+  const [entering, setEntering] = useState<'next' | 'previous' | null>(null)
   const dialog = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -86,10 +89,11 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
   const owner = current?.owner
   const relatives = useMemo(() => (owner ? closeRelatives(graph, owner) : []), [graph, owner])
 
-  const openAt = (i: number) => {
+  const openAt = (i: number, from: typeof entering = null) => {
     setOpen({ key: keyOf(images[i]), photo: images[i], index: i })
     setHighlight(null)
     setError('')
+    setEntering(from)
   }
   const close = () => {
     setOpen(null)
@@ -97,12 +101,14 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
     setUndo(null)
     setError('')
   }
-  const step = (by: number) => {
+  const step = (by: number, swiped = false) => {
     if (!open || !images.length) return
     // When the open photo has left the list, the one that took its place comes next.
     const from = index >= 0 ? index : by > 0 ? open.index - 1 : open.index
-    openAt((((from + by) % images.length) + images.length) % images.length)
+    openAt((((from + by) % images.length) + images.length) % images.length, swiped ? (by > 0 ? 'next' : 'previous') : null)
   }
+  // On a phone, as in its own gallery. Not while naming people: dragging there moves a square.
+  useSwipe(dialog, isOpen && !tagging && images.length > 1, (by) => step(by, true))
 
   const shown = (photo: PersonPhoto) => pending.get(keyOf(photo)) ?? peopleOf(photo)
 
@@ -191,7 +197,10 @@ export function Gallery({ images, graph, onEditPhoto }: Props) {
         }}
       >
         {current && people && (
-          <figure>
+          <figure
+            data-enter={entering ?? undefined}
+            onAnimationEnd={(e) => (e.target as Element).classList.contains('photo-stage') && setEntering(null)}
+          >
             <PhotoFaces
               key={keyOf(current)}
               src={asset(current.src)}

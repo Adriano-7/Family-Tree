@@ -1582,6 +1582,43 @@ button:disabled {
   min-height: 0;
 }
 
+/* Swiped on a phone (see useSwipe): the photo follows the finger, then goes back or slides away, and
+   the next comes in from the side it was pulled towards. Moved only meanwhile: a photo that has been
+   moved at all would hold on to the card for naming somebody, which keeps to the screen's edge. */
+.lightbox[data-swipe] .photo-stage {
+  translate: var(--swipe) 0;
+}
+
+.lightbox[data-swipe='back'] .photo-stage {
+  transition: translate 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lightbox[data-swipe='out'] .photo-stage {
+  transition: translate 0.15s cubic-bezier(0.5, 0, 0.9, 0.6);
+}
+
+.lightbox figure[data-enter] .photo-stage {
+  animation: photo-from-next 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.lightbox figure[data-enter='previous'] .photo-stage {
+  animation-name: photo-from-previous;
+}
+
+@keyframes photo-from-next {
+  from {
+    translate: 30% 0;
+    opacity: 0;
+  }
+}
+
+@keyframes photo-from-previous {
+  from {
+    translate: -30% 0;
+    opacity: 0;
+  }
+}
+
 .photo-frame {
   position: relative;
   max-width: 100%;
@@ -2411,7 +2448,8 @@ button:disabled {
   .face.suggested,
   .who-is-this,
   .who-is-this.above,
-  .undo-toast {
+  .undo-toast,
+  .lightbox figure[data-enter] .photo-stage {
     animation-name: fade-in;
   }
 
