@@ -2234,6 +2234,34 @@ button:disabled {
     background: rgb(255 255 255 / 0.3);
   }
 
+  /* iOS will not scroll a box that lets touches through, even where something in it takes them
+     back (https://bugs.webkit.org/show_bug.cgi?id=183870): the sheet could not be pulled up. A
+     sheet that scrolls sideways, if only by a pixel, is given the touches, and hands the ups and
+     downs on to the panel. Whatever overflows it below would make it scroll up and down by itself
+     instead: the body leaves room for the menu of relatives to open in it. */
+  @supports (-webkit-touch-callout: none) {
+    .panel.person .sheet {
+      overflow-x: scroll;
+      overscroll-behavior-x: none;
+      scrollbar-width: none;
+    }
+
+    .panel.person .sheet::-webkit-scrollbar {
+      display: none;
+    }
+
+    .panel.person .sheet::after {
+      content: '';
+      display: block;
+      width: calc(100% + 1px);
+      height: 1px;
+    }
+
+    .panel.person .panel-body {
+      min-height: 22rem;
+    }
+  }
+
   .person header {
     align-items: center;
     padding: 1.6rem 1.25rem 0;
@@ -2243,18 +2271,21 @@ button:disabled {
     padding: 0 1.75rem 0 0;
   }
 
-  /* Always in the corner, whatever has been scrolled, and taking no room from what it lies on. */
+  /* Always in the corner, whatever has been scrolled, and taking no room from what it lies on (it
+     comes before the sheet, over the top of it and its border). */
   .panel.person .close {
     top: 0.25rem;
     z-index: 2;
     display: grid;
     place-items: center;
+    float: none;
     width: 2.75rem;
     height: 2.75rem;
-    margin: 0.25rem 0.4rem -3rem 0;
+    margin: calc(0.25rem + 1px) 0.4rem calc(-3rem - 1px) auto;
     padding: 0;
     border: 0;
     background: none;
+    pointer-events: auto;
   }
 
   /* The circle is smaller than what a finger can hit. */

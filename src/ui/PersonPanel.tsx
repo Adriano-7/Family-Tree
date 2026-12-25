@@ -91,11 +91,12 @@ export function PersonPanel({
       style={{ '--sheet': `${SHEET * 100}%` } as CSSProperties}
     >
       {sheet && <div className="sheet-space" />}
+      {/* Outside the sheet, which scrolls on its own in iOS (see the stylesheet): it keeps to the corner of the panel. */}
+      <button type="button" className="close" aria-label={strings.close} onClick={onClose}>
+        {sheet ? <CloseIcon /> : strings.close}
+      </button>
       <div className="sheet">
         {sheet && <button type="button" className="grab" aria-label={strings.resizeSheet} onClick={toggleSheet} />}
-        <button type="button" className="close" aria-label={strings.close} onClick={onClose}>
-          {sheet ? <CloseIcon /> : strings.close}
-        </button>
         <header>
           {/* A new one for each portrait: the last person's does not stay on show while this one loads. */}
           {person.portrait && <Portrait key={person.portrait} src={person.portrait} thumb={person.thumb} />}
