@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import photo from '../assets/welcome.webp'
+import type { Graph } from '../data/graph'
 import type { Person } from '../data/types'
 import { useMediaQuery } from './hooks'
 import { HomeFilledIcon, SearchIcon } from './icons'
@@ -11,17 +13,18 @@ import { useActiveOption } from './useActiveOption'
 const MOST_FOUND = 5
 
 interface Props {
-  people: Person[]
+  graph: Graph
   /** Makes the tree start at somebody, and goes there. */
   onStart: (id: string) => void
   onClose: () => void
 }
 
 /**
- * The welcome, over the tree: how to get about, and who to start at. The question can be left
+ * The welcome, over the tree: an old photo of the family, how to get about, and who to start at. The question can be left
  * unanswered: the button, Escape and a click on the tree around the card all go straight to the tree.
  */
-export function Welcome({ people, onStart, onClose }: Props) {
+export function Welcome({ graph, onStart, onClose }: Props) {
+  const { people, generationCount } = graph
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const input = useRef<HTMLInputElement>(null)
@@ -82,10 +85,13 @@ export function Welcome({ people, onStart, onClose }: Props) {
       }}
     >
       <div className={typed ? 'welcome-card searching' : 'welcome-card'}>
+        <div className="welcome-photo">
+          <img src={photo} alt={strings.welcomePhoto} width={1100} height={562} />
+        </div>
         <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
           {strings.welcome}
         </h2>
-        <p id={`${id}-help`}>{strings.welcomeHelp(touch)}</p>
+        <p id={`${id}-help`}>{strings.welcomeHelp(people.length, generationCount, touch)}</p>
         <label htmlFor={`${id}-name`}>
           <HomeFilledIcon />
           {strings.welcomeStart}
@@ -135,7 +141,7 @@ export function Welcome({ people, onStart, onClose }: Props) {
           </p>
         )}
         <button type="button" className="button" onClick={close}>
-          {strings.welcomeExplore}
+          {strings.welcomeSkip}
         </button>
       </div>
     </dialog>

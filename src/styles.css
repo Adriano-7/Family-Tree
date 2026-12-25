@@ -202,7 +202,7 @@ button {
 /* A card over the tree, which stays in sight around it. It hangs from near the top, so it grows
    downwards as people are found, and its box stays above a phone's keyboard. */
 .welcome {
-  --from-top: min(18vh, 9rem);
+  --from-top: min(9vh, 5rem);
   width: min(26rem, 100vw - 2rem);
   /* What is in sight above a phone's keyboard (see Welcome.tsx). */
   max-height: calc(var(--in-sight, 100dvh) - var(--from-top) - 1rem);
@@ -224,10 +224,35 @@ button {
 }
 
 .welcome-card {
-  padding: 1.75rem;
+  --side: 1.75rem;
+  padding: 0 var(--side) var(--side);
+}
+
+/* Across the whole top of the card, and into its dark at the bottom, where the words begin. */
+.welcome-photo {
+  position: relative;
+  margin: 0 calc(-1 * var(--side));
+}
+
+.welcome-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.96;
+  object-fit: cover;
+  object-position: 50% 38%;
+}
+
+.welcome-photo::after {
+  content: '';
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(transparent, rgb(16 16 18 / 0.55) 50%, rgb(16 16 18));
 }
 
 .welcome h2 {
+  position: relative;
+  margin-top: -0.35rem;
   font: 600 1.45rem/1.2 var(--text);
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -239,6 +264,7 @@ button {
 
 .welcome h2 + p {
   margin-top: 0.6rem;
+  text-wrap: pretty;
   color: rgb(255 255 255 / 0.72);
   line-height: 1.5;
 }
@@ -329,14 +355,32 @@ button {
   margin-top: 1.5rem;
 }
 
+/* In a low window, a lower strip of the photo, of the faces. */
+@media (max-height: 599px), (min-width: 600px) and (max-height: 799px) {
+  .welcome-photo img {
+    aspect-ratio: 2.9;
+  }
+}
+
+/* A phone on its side has no room for it. */
+@media (max-height: 479px) {
+  .welcome-photo {
+    display: none;
+  }
+
+  .welcome h2 {
+    margin-top: 1.5rem;
+  }
+}
+
 /* Between a phone's keyboard and the top there is little room: while a name is typed, it is for who is found. */
 @media (max-width: 599px), (max-height: 599px) {
-  .welcome .searching :is(h2, h2 + p) {
+  .welcome .searching :is(.welcome-photo, h2, h2 + p) {
     display: none;
   }
 
   .welcome .searching label {
-    margin-top: 0;
+    margin-top: 1.5rem;
   }
 }
 
@@ -2414,7 +2458,7 @@ button:disabled {
   }
 
   .welcome-card {
-    padding: 1.5rem 1.25rem 1.25rem;
+    --side: 1.25rem;
   }
 
   .masthead {

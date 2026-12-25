@@ -215,7 +215,7 @@ export default function App() {
 
         {welcome.open && (
           <Welcome
-            people={graph.people}
+            graph={graph}
             onStart={(id) => {
               start.choose(id)
               lookAt('home', id)

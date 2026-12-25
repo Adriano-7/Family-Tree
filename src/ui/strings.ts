@@ -13,13 +13,14 @@ export const strings = {
   shownOf: (shown: number, total: number) => `${shown} de ${total}`,
 
   // Welcome
-  welcome: 'Bem-vindo à nossa árvore',
-  welcomeHelp: (touch: boolean) =>
-    `Arraste para percorrer a família e ${touch ? 'toque' : 'clique'} em alguém para ver a sua história e fotografias.`,
+  welcome: 'A árvore da família',
+  welcomePhoto: 'Fotografia antiga da família, nos degraus de uma igreja',
+  welcomeHelp: (people: number, generations: number, touch: boolean) =>
+    `São ${people} pessoas, em ${generations} gerações. Arraste para andar pela árvore e ${touch ? 'toque' : 'clique'} numa pessoa para ver a história e as fotografias.`,
   welcomeStart: 'Por quem quer começar?',
-  welcomeSearch: 'Procure o seu nome',
-  welcomeNote: 'Neste dispositivo, a árvore passa a abrir nessa pessoa.',
-  welcomeExplore: 'Explorar a árvore',
+  welcomeSearch: 'Escreva o seu nome',
+  welcomeNote: 'Da próxima vez, a árvore já abre nessa pessoa.',
+  welcomeSkip: 'Ver a árvore',
   welcomeOpen: 'Como funciona',
 
   // Search
