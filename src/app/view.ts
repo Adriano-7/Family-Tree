@@ -124,10 +124,10 @@ export function deriveView(graph: Graph, { filter, focus, relatingFrom }: ViewSt
 export const subgraph = (graph: Graph, ids: Set<string>) => buildGraph(graph.people.filter((p) => ids.has(p.id)))
 
 /**
- * Who the camera starts on: for somebody's line or family, that person and their nearest
- * (parents, siblings, partners, children), as for the first of two people being related until
- * the choice is narrowed down; for the whole tree, or the part of it
- * near the home person, the home household; for any other filtered tree, all of it (an empty list).
+ * Who the camera starts on: one person, first in the list, and their nearest (parents, siblings,
+ * partners, children). That is whose line or family is on show; the first of two people being
+ * related, until the choice is narrowed down; or the home person, for the whole tree or the part
+ * of it near them. For any other filtered tree, all of it (an empty list).
  */
 export function startingIds(
   graph: Graph,
@@ -136,13 +136,12 @@ export function startingIds(
   homeId: string,
 ): string[] {
   const onShow = (id: string) => visible?.has(id) ?? true
-  const about = focus?.kind === 'line' || focus?.kind === 'family' ? focus.id : visible ? null : relatingFrom
-  if (about) {
-    const near = [...household(graph, about), ...(graph.spouses.get(about) ?? []), ...(graph.children.get(about) ?? [])]
-    return [...new Set(near)].filter(onShow)
-  }
   const nearHome = !focus && !filter.sides.length && filter.within?.of === homeId
-  return visible && !nearHome ? [] : [...household(graph, homeId)].filter(onShow)
+  const about =
+    focus?.kind === 'line' || focus?.kind === 'family' ? focus.id : !visible ? (relatingFrom ?? homeId) : nearHome ? homeId : null
+  if (!about) return []
+  const near = [...household(graph, about), ...(graph.spouses.get(about) ?? []), ...(graph.children.get(about) ?? [])]
+  return [...new Set(near)].filter(onShow)
 }
 
 /** What a shared address opens on. Anything it names that is not in the tree is ignored. */

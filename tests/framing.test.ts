@@ -81,6 +81,22 @@ describe('frameGroup', () => {
     const short = { ...tall, height: 600 }
     expect(frameGroup(group, [...group, ...grandparents], short)).toEqual(frameGroup(group, group, short))
   })
+
+  it('stays close to the first person when their brothers and sisters stand far apart', () => {
+    const me: Vec3 = [0, 0, 0]
+    const partner: Vec3 = [4, 0, 0]
+    const siblings = [-6, -30, -60, -90].map((x): Vec3 => [x, 0, 0])
+    const group = [me, ...siblings, partner]
+    for (const frame of [phone, desktop]) {
+      const view = frameGroup(group, group, frame)
+      expect(starSize(view.distance, frame.height)).toBeGreaterThanOrEqual(43.99)
+      for (const spot of [me, partner]) {
+        const { x } = onScreen(spot, view, frame)
+        expect(x).toBeGreaterThan(frame.width * 0.1)
+        expect(x).toBeLessThan(frame.width * 0.9)
+      }
+    }
+  })
 })
 
 describe('framePerson', () => {

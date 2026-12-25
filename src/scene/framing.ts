@@ -16,6 +16,10 @@ const STAR_ROOM = { above: 1.4, below: 2.4 }
 const READABLE = 26
 /** Stars may be this much smaller when that lets every generation be seen at once. */
 const STILL_READABLE = 20
+/** The size of a star, in pixels, for a close look at a few people. */
+const CLOSE = 44
+/** How far to one side of somebody, in the units of the chart, a close look at them reaches: further, and they would be at the edge. */
+const BESIDE = 12
 
 /** The window, and how much of it the controls cover at the top and at the bottom, in pixels. */
 export interface Frame {
@@ -58,10 +62,24 @@ const distanceForStar = (pixels: number, height: number) => (STAR * height) / (2
 const clearOfControls = (y: number, distance: number, { height, top, bottom }: Frame) =>
   y + ((top - bottom) / height) * distance * TAN
 
-/** Takes in a few people, from just far enough to see them all. */
+/**
+ * The first of these people with those who stand nearest: as many as the width has room for in a
+ * close look. Many brothers and sisters, each with a family between them, can spread across the whole tree.
+ */
+function nearestOf([first, ...others]: Vec3[], frame: Frame): Vec3[] {
+  const away = ([x, y]: Vec3) => Math.hypot(x - first[0], y - first[1])
+  const near = [first]
+  const beside = others.filter(([x]) => Math.abs(x - first[0]) <= BESIDE)
+  for (const spot of beside.sort((a, b) => away(a) - away(b)))
+    if (starSize(distancesFor([...near, spot], frame).across, frame.height) >= CLOSE) near.push(spot)
+  return near
+}
+
+/** Takes in a few people, from just far enough to see them all; or, when they stand far apart, those nearest the first. */
 export function frameGroup(spots: Vec3[], all: Vec3[], frame: Frame): View {
-  const { left, right, bottom, top } = boxOf(spots)
-  const { across, upright } = distancesFor(spots, frame)
+  const near = nearestOf(spots, frame)
+  const { left, right, bottom, top } = boxOf(near)
+  const { across, upright } = distancesFor(near, frame)
   const distance = Math.max(CLOSEST, across, upright)
   const x = (left + right) / 2
   // Whoever stands just above them would be cut by the controls at the top: when there is room to

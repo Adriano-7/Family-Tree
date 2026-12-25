@@ -143,6 +143,12 @@ describe('startingIds', () => {
     expect(startingIds(graph, WHOLE_TREE, new Set(['pai']), 'filho')).toEqual([])
   })
 
+  it('starts on the home person first, with their partner and children as well', () => {
+    const starting = startingIds(graph, WHOLE_TREE, null, 'mae')
+    expect(starting[0]).toBe('mae')
+    expect(starting.sort()).toEqual(['avo', 'filho', 'mae', 'pai', 'tio'])
+  })
+
   it('starts on the home household among the people near home, unless they are filtered further', () => {
     const home = homeView(graph, 'filho', 2)
     const { visible } = deriveView(graph, home)
