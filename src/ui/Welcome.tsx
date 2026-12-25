@@ -1,9 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import photo from '../assets/welcome.webp'
-import type { Graph } from '../data/graph'
 import type { Person } from '../data/types'
-import { useMediaQuery } from './hooks'
-import { HomeFilledIcon, SearchIcon } from './icons'
+import { SearchIcon } from './icons'
 import { PersonRow } from './PersonRow'
 import { findPeople } from './search'
 import { strings } from './strings'
@@ -13,23 +11,21 @@ import { useActiveOption } from './useActiveOption'
 const MOST_FOUND = 5
 
 interface Props {
-  graph: Graph
+  people: Person[]
   /** Makes the tree start at somebody, and goes there. */
   onStart: (id: string) => void
   onClose: () => void
 }
 
 /**
- * The welcome, over the tree: an old photo of the family, how to get about, and who to start at. The question can be left
- * unanswered: the button, Escape and a click on the tree around the card all go straight to the tree.
+ * The welcome, over the tree: an old photo of the family, and who to start at. The question can be
+ * left unanswered: the link, Escape and a click on the tree around the card all go straight to the tree.
  */
-export function Welcome({ graph, onStart, onClose }: Props) {
-  const { people, generationCount } = graph
+export function Welcome({ people, onStart, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useRef<HTMLHeadingElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const id = useId()
-  const touch = useMediaQuery('(hover: none)')
   const [query, setQuery] = useState('')
   const found = useMemo(() => findPeople(people, query, MOST_FOUND), [people, query])
   const typed = query.trim() !== ''
@@ -91,26 +87,21 @@ export function Welcome({ graph, onStart, onClose }: Props) {
         <h2 id={`${id}-title`} ref={title} tabIndex={-1}>
           {strings.welcome}
         </h2>
-        <p id={`${id}-help`}>{strings.welcomeHelp(people.length, generationCount, touch)}</p>
-        <label htmlFor={`${id}-name`}>
-          <HomeFilledIcon />
-          {strings.welcomeStart}
-        </label>
+        <p id={`${id}-help`}>{strings.welcomeHelp}</p>
         <div className="welcome-search">
           <SearchIcon />
           <input
             ref={input}
-            id={`${id}-name`}
             type="text"
             role="combobox"
             aria-expanded={typed}
             aria-controls={`${id}-list`}
             aria-activedescendant={found[options.active] ? optionId(found[options.active]) : undefined}
             aria-autocomplete="list"
-            aria-describedby={`${id}-note`}
+            aria-label={strings.welcomeStart}
             autoComplete="off"
             spellCheck={false}
-            placeholder={strings.welcomeSearch}
+            placeholder={strings.welcomeStart}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -119,7 +110,7 @@ export function Welcome({ graph, onStart, onClose }: Props) {
             onKeyDown={options.onKeyDown}
           />
         </div>
-        {typed ? (
+        {typed && (
           <ul id={`${id}-list`} className="welcome-list" role="listbox" aria-label={strings.welcomeStart}>
             {found.map((person, i) => (
               <li
@@ -135,12 +126,8 @@ export function Welcome({ graph, onStart, onClose }: Props) {
             ))}
             {found.length === 0 && <li className="none">{strings.searchNoResults}</li>}
           </ul>
-        ) : (
-          <p id={`${id}-note`} className="welcome-note">
-            {strings.welcomeNote}
-          </p>
         )}
-        <button type="button" className="button" onClick={close}>
+        <button type="button" className="quiet" onClick={close}>
           {strings.welcomeSkip}
         </button>
       </div>

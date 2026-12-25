@@ -15,13 +15,10 @@ export const strings = {
   // Welcome
   welcome: 'A árvore da família',
   welcomePhoto: 'Fotografia antiga da família, nos degraus de uma igreja',
-  welcomeHelp: (people: number, generations: number, touch: boolean) =>
-    `São ${people} pessoas, em ${generations} gerações. Arraste para andar pela árvore e ${touch ? 'toque' : 'clique'} numa pessoa para ver a história e as fotografias.`,
+  welcomeHelp: 'A árvore abre na pessoa que escolher, com a família mais próxima à volta.',
   welcomeStart: 'Por quem quer começar?',
-  welcomeSearch: 'Escreva o seu nome',
-  welcomeNote: 'Da próxima vez, a árvore já abre nessa pessoa.',
   welcomeSkip: 'Ver a árvore',
-  welcomeOpen: 'Como funciona',
+  welcomeOpen: 'Escolher por quem começar',
 
   // Search
   searchLabel: 'Procurar uma pessoa',
