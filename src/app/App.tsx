@@ -9,6 +9,7 @@ import { useMediaQuery, useSelectedPerson, WIDE_SCREEN } from '../ui/hooks'
 import { FamilyContext } from '../ui/family'
 import { PersonPanel } from '../ui/PersonPanel'
 import { strings } from '../ui/strings'
+import { Welcome } from '../ui/Welcome'
 import { Dock } from './Dock'
 import { useLabels } from './labels'
 import { Masthead } from './Masthead'
@@ -17,6 +18,7 @@ import { useStart } from './start'
 import { useFamilyTree } from './useFamilyTree'
 import { useTreeView } from './useTreeView'
 import { deriveView, type ViewState, withDistance, withSides } from './view'
+import { useWelcome } from './welcome'
 
 const store = createStore()
 const EVERYBODY: string[] = []
@@ -70,9 +72,10 @@ export default function App() {
   const chooseSides = (names: string[]) => showFiltered(withSides(view.state, names))
   const chooseDistance = (within: Filter['within']) => showFiltered(withDistance(view.state, within))
 
-  const lookAt = (target: CameraRequest['target']) => {
+  /** @param homeId who the tree starts at, when it is somebody only just chosen */
+  const lookAt = (target: CameraRequest['target'], homeId?: string) => {
     if (!editing) select(null)
-    if (target === 'home') view.showHome()
+    if (target === 'home') view.showHome(homeId)
     else view.showWholeTree()
     setCameraRequest((last) => ({ target, seq: (last?.seq ?? 0) + 1 }))
   }
@@ -92,6 +95,7 @@ export default function App() {
   }
 
   const total = graph.people.length
+  const welcome = useWelcome(total > 0 && !start.chosen)
 
   return (
     <FamilyContext value={graph}>
@@ -137,6 +141,7 @@ export default function App() {
             tree.discardLocalChanges()
             setEditing(null)
           }}
+          onHelp={welcome.ask}
         />
 
         {tree.people !== null && (
@@ -206,6 +211,17 @@ export default function App() {
           <p className="notice" role="status">
             {strings.notFound}
           </p>
+        )}
+
+        {welcome.open && (
+          <Welcome
+            people={graph.people}
+            onStart={(id) => {
+              start.choose(id)
+              lookAt('home', id)
+            }}
+            onClose={welcome.close}
+          />
         )}
       </div>
     </FamilyContext>

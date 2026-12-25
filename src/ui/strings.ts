@@ -12,6 +12,16 @@ export const strings = {
   showEveryone: 'Ver todos',
   shownOf: (shown: number, total: number) => `${shown} de ${total}`,
 
+  // Welcome
+  welcome: 'Bem-vindo à nossa árvore',
+  welcomeHelp: (touch: boolean) =>
+    `Arraste para percorrer a família e ${touch ? 'toque' : 'clique'} em alguém para ver a sua história e fotografias.`,
+  welcomeStart: 'Por quem quer começar?',
+  welcomeSearch: 'Procure o seu nome',
+  welcomeNote: 'Neste dispositivo, a árvore passa a abrir nessa pessoa.',
+  welcomeExplore: 'Explorar a árvore',
+  welcomeOpen: 'Como funciona',
+
   // Search
   searchLabel: 'Procurar uma pessoa',
   searchPlaceholder: 'Procurar',

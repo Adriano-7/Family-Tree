@@ -73,7 +73,8 @@ export function useTreeView(graph: Graph, loaded: boolean, selectedId: string | 
     startRelating: (id: string) => setState({ filter: NO_FILTER, focus: null, relatingFrom: id }),
     clearFocus: () => setState(withoutFocus),
     showWholeTree: () => setState(WHOLE_TREE),
-    showHome: () => setState(homeView(graph, homeId, HOME_DISTANCE)),
+    /** The people near who the visit starts at (or near somebody who has just been made that). */
+    showHome: (id = homeId) => setState(homeView(graph, id, HOME_DISTANCE)),
   }
 }
 

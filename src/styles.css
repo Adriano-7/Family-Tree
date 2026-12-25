@@ -169,6 +169,177 @@ button {
   font-size: 0.85rem;
 }
 
+/* Opens the welcome again: small beside the title, with room around it for a finger. */
+.help-button {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.28);
+  border-radius: 50%;
+  background: none;
+  color: var(--haze);
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+.help-button::after {
+  content: '';
+  position: absolute;
+  inset: -0.75rem;
+}
+
+.help-button:hover {
+  border-color: var(--paper);
+  color: var(--paper);
+}
+
+/* ---- welcome ------------------------------------------------------------- */
+
+/* A card over the tree, which stays in sight around it. It hangs from near the top, so it grows
+   downwards as people are found, and its box stays above a phone's keyboard. */
+.welcome {
+  --from-top: min(18vh, 9rem);
+  width: min(26rem, 100vw - 2rem);
+  /* What is in sight above a phone's keyboard (see Welcome.tsx). */
+  max-height: calc(var(--in-sight, 100dvh) - var(--from-top) - 1rem);
+  margin: var(--from-top) auto auto;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 20px;
+  background: rgb(16 16 18);
+  box-shadow: 0 20px 70px rgb(0 0 0 / 0.7);
+  color: var(--paper);
+  animation: fade-in 0.35s ease-out;
+}
+
+.welcome::backdrop {
+  background: rgb(0 0 0 / 0.5);
+  animation: fade-in 0.35s ease-out;
+}
+
+.welcome-card {
+  padding: 1.75rem;
+}
+
+.welcome h2 {
+  font: 600 1.45rem/1.2 var(--text);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.welcome h2:focus {
+  outline: none;
+}
+
+.welcome h2 + p {
+  margin-top: 0.6rem;
+  color: rgb(255 255 255 / 0.72);
+  line-height: 1.5;
+}
+
+/* The house of Início and of Começar aqui: the same choice, met here first. */
+.welcome label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.6rem;
+  font-weight: 600;
+}
+
+.welcome label svg {
+  flex: none;
+  color: var(--warm);
+}
+
+.welcome-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+  padding: 0 0.95rem;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  color: var(--haze);
+  transition: border-color 0.2s;
+}
+
+.welcome-search:focus-within {
+  border-color: var(--paper);
+}
+
+.welcome-search svg {
+  flex: none;
+}
+
+.welcome-search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--paper);
+  /* No smaller: an iPhone magnifies the page to type in a box with smaller letters. */
+  font: 400 1rem/1.4 var(--text);
+}
+
+.welcome-search input::placeholder {
+  color: var(--haze);
+}
+
+.welcome-note {
+  margin-top: 0.6rem;
+  color: var(--haze);
+  font-size: 0.85rem;
+}
+
+.welcome-list {
+  margin: 0.5rem -0.6rem 0;
+  font-size: 0.95rem;
+}
+
+.welcome-list li {
+  display: flex;
+  padding: 0.4rem 0.6rem;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.welcome-list li[aria-selected='true'] {
+  background: var(--wash);
+}
+
+.welcome-list .years,
+.welcome-list .none {
+  color: var(--haze);
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-list .none {
+  cursor: default;
+}
+
+.welcome .button {
+  margin-top: 1.5rem;
+}
+
+/* Between a phone's keyboard and the top there is little room: while a name is typed, it is for who is found. */
+@media (max-width: 599px), (max-height: 599px) {
+  .welcome .searching :is(h2, h2 + p) {
+    display: none;
+  }
+
+  .welcome .searching label {
+    margin-top: 0;
+  }
+}
+
 /* Controls float over the tree on a pane of dark glass. */
 .search,
 .dock {
@@ -260,7 +431,8 @@ button {
 /* Where the words were found, when it was not in the name. */
 .search .who small,
 .options .who small,
-.add-relative-list .who small {
+.add-relative-list .who small,
+.welcome-list .who small {
   display: block;
   overflow: hidden;
   color: var(--haze);
@@ -1078,7 +1250,8 @@ button:disabled {
 /* In a list of matches the name takes the room between the face and the years. */
 .search li,
 .add-relative-list li:not(.create),
-.options li:not(.none) {
+.options li:not(.none),
+.welcome-list li {
   align-items: center;
   justify-content: flex-start;
   gap: 0.65rem;
@@ -1086,7 +1259,8 @@ button:disabled {
 
 .search .who,
 .add-relative-list .who,
-.options .who {
+.options .who,
+.welcome-list .who {
   flex: 1;
   min-width: 0;
 }
@@ -2235,6 +2409,14 @@ button:disabled {
 }
 
 @media (max-width: 899px) {
+  .welcome {
+    --from-top: 1rem;
+  }
+
+  .welcome-card {
+    padding: 1.5rem 1.25rem 1.25rem;
+  }
+
   .masthead {
     width: 100%;
     padding: 1rem 1rem 0;
@@ -2401,7 +2583,8 @@ button:disabled {
   /* Both parents' names rarely fit on one line here. */
   .search .who small,
   .options .who small,
-  .add-relative-list .who small {
+  .add-relative-list .who small,
+  .welcome-list .who small {
     white-space: normal;
   }
 
@@ -2479,7 +2662,8 @@ button:disabled {
   .relatives a,
   .search li,
   .options li,
-  .add-relative-list li {
+  .add-relative-list li,
+  .welcome-list li {
     align-items: center;
     min-height: 2.75rem;
   }

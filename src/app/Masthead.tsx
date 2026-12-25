@@ -20,6 +20,8 @@ interface Props {
   /** Trial mode: this browser keeps changes of its own, which can be thrown away. */
   hasLocalChanges: boolean
   onDiscardLocalChanges: () => void
+  /** Opens the welcome again. */
+  onHelp: () => void
 }
 
 /** The title with the count of people, the search, the sides of the family and what is on show. */
@@ -33,6 +35,7 @@ export function Masthead({
   onShowEveryone,
   hasLocalChanges,
   onDiscardLocalChanges,
+  onHelp,
 }: Props) {
   const total = graph.people.length
   const shown = view.shown.people.length
@@ -41,9 +44,20 @@ export function Masthead({
       <div className="title">
         <h1>{strings.title}</h1>
         {total > 0 && (
-          <span className="count" aria-live="polite">
-            {shown < total ? strings.shownOf(shown, total) : strings.people(total)}
-          </span>
+          <>
+            <button
+              type="button"
+              className="help-button"
+              aria-label={strings.welcomeOpen}
+              title={strings.welcomeOpen}
+              onClick={onHelp}
+            >
+              ?
+            </button>
+            <span className="count" aria-live="polite">
+              {shown < total ? strings.shownOf(shown, total) : strings.people(total)}
+            </span>
+          </>
         )}
         {/* Not while choosing a second person: it would give up the choice. */}
         {shown < total && !view.relatingFrom && (
