@@ -79,7 +79,10 @@ export function Search({ people, onSelect }: Props) {
               id={optionId(person)}
               role="option"
               aria-selected={i === options.active}
+              // The keyboard stays in the box: otherwise the list closes before the click arrives.
+              // An iPhone sends a tap's mousedown after the finger is up, whatever became of pointerdown.
               onPointerDown={(e) => e.preventDefault()}
+              onMouseDown={(e) => e.preventDefault()}
               onPointerMove={() => options.setActive(i)}
               onClick={() => choose(person)}
             >
